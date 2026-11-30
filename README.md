@@ -495,6 +495,58 @@ dotnet ef migrations script --project src/Infrastructure --startup-project src/A
 
 **DI.** `AddDbContext<AppDbContext>` реєструє контекст як Scoped: на кожен HTTP-запит свій екземпляр, бо `DbContext` не потокобезпечний. Сховище і сервіс теж Scoped. У VS Code є задачі `ЛР11: ...` (Terminal → Run Task).
 
+## Blazor-клієнт до власного Api (ЛР12)
+
+`src/Web` це другий клієнт того самого Api (перший `src/Cli`). Web бачить лише базову адресу Api, маршрути `/api/books` і JSON. Посилань на `Core` і `Infrastructure` у Web немає, рядка підключення теж, бізнес-правила виконує лише Api.
+
+**Режим Blazor.** Створено шаблоном `dotnet new blazor -n Web -o src/Web -f net10.0 --interactivity Server --all-interactive`, режим Interactive Server задано глобально: `<Routes @rendermode="InteractiveServer" />` і `<HeadOutlet @rendermode="InteractiveServer" />` у `Components/App.razor`. C#-код компонентів виконується на сервері Web (процес на порту 5090), браузер отримує лише HTML і різницю DOM через SignalR (`_blazor`), а події кліків і введення йдуть назад тим самим з'єднанням. `HttpClient` до Api викликається з сервера Web, тобто це запит сервер-сервер, і браузерний CORS до нього не застосовується.
+
+**CORS.** У `src/Api/Program.cs` додано політику `web` з origin з ключа `Cors:WebOrigin` (за замовчуванням `http://localhost:5090`) і `app.UseCors("web")` перед `MapBooks()`. Для режиму Interactive Server вона не потрібна, але потрібна, якщо той самий Api викликатиме Blazor WebAssembly або інший код у браузері з іншого origin: без заголовка `Access-Control-Allow-Origin` браузер заблокує читання відповіді (а для POST з JSON ще на етапі preflight `OPTIONS`). Scalar працює без CORS, бо відкривається з того самого origin `http://localhost:5080`.
+
+**Що додано.**
+
+* `src/Contracts`: спільні DTO `BookDto`, `SaveBookRequest`, `PagedResponse<T>`, ключі сортування `BookSort` (додаткове завдання 3). На нього посилаються Api і Web.
+* `src/Web/appsettings.json`: `"Api": { "BaseUrl": "http://localhost:5080" }`. У `.razor` і `.cs` файлах немає жодної адреси.
+* `src/Web/Program.cs`: `AddHttpClient<BooksApiClient>` з `BaseAddress` з конфігурації і таймаутом 10 с.
+* `src/Web/Services/BooksApiClient`: `ListAsync` (author, search, sort, page, pageSize), `FindAsync` (404 → `null`), `CreateAsync`, `UpdateAsync` (PUT), `DeleteAsync` → `ApiResult` з повідомленням і словником помилок полів.
+* `src/Web/Models`: `BookFormModel` з DataAnnotations для форми, `BookQuery`, `ApiResult`, `ProblemResponse`.
+* `Components/Pages/Books.razor` (`/books`): таблиця, «Завантаження…», «Записів ще немає.», фільтр за автором, пошук, сортування, сторінки, редагування і видалення з підтвердженням.
+* `Components/Pages/BookEdit.razor` (`/books/new` створення POST, `/books/{id}` редагування PUT): `EditForm`, `DataAnnotationsValidator`, помилки 400 від сервера біля полів і загальним списком, 409 окремим повідомленням, 404 для неіснуючого id.
+* Api: параметр `sort` у `GET /api/books` (валідація FluentValidation), CORS, журнал запитів `UseHttpLogging` (метод, шлях, код, час).
+* `tests/Web.Tests` (клієнт Api на заглушці `HttpMessageHandler`), `tests/Api.Tests/SortAndCorsTests`.
+
+**Запуск (два термінали).**
+
+```
+dotnet run --project src/Api --urls http://localhost:5080
+dotnet run --project src/Web --urls http://localhost:5090
+```
+
+Спочатку Api, потім Web, далі відкрити `http://localhost:5090/books`. Перевірка контракту до UI: `curl.exe -s http://localhost:5080/api/books`. У VS Code: задача `ЛР12: запуск api і web` запускає обидва процеси поруч у двох терміналах.
+
+**Ключі конфігурації.**
+
+| Проєкт | Ключ | Значення | Призначення |
+|---|---|---|---|
+| Web | `Api:BaseUrl` | `http://localhost:5080` | базова адреса типізованого `HttpClient` |
+| Api | `Cors:WebOrigin` | `http://localhost:5090` | origin, якому дозволено браузерні запити |
+| Api | `ConnectionStrings:AppDb` | `Data Source=data/app.db` | файл SQLite (ЛР11) |
+
+Перевизначення змінними оточення: `Api__BaseUrl`, `Cors__WebOrigin`.
+
+**Сторінки і виклики Api.**
+
+| Сторінка | Маршрут UI | Виклик Api | Код відповіді |
+|---|---|---|---|
+| Каталог | `/books` | `GET /api/books?page=1&pageSize=5&sort=author&author=&search=` | 200, 400 |
+| Нова книга | `/books/new` | `POST /api/books` | 201, 400, 409 |
+| Редагування | `/books/{id}` | `GET /api/books/{id}`, потім `PUT /api/books/{id}` | 200, 404, 400, 409 |
+| Видалення | `/books` | `DELETE /api/books/{id}` | 204, 404 |
+
+**Обробка збоїв.** Api зупинено: «Api недоступний. Перевірте, чи запущено src/Api.» і кнопка «Повторити». Неіснуючий id: «Книгу з id ... не знайдено». 400: «Дані не пройшли перевірку.» і перелік полів, повідомлення також під відповідними полями форми. 409: текст бізнес-правила з `detail`. Клієнтська валідація (обов'язкові поля, довжини, діапазони) лише для зручності, остаточні правила (формат ISBN, рік не пізніше поточного, унікальний ISBN) перевіряє Api.
+
+![Список книг](docs/lab12-books.png)
+
 <details>
 <summary><b>Додаткові завдання</b></summary>
 
@@ -568,5 +620,11 @@ FluentValidation через `AddEndpointFilter`: Виконано. `SaveBookRequ
 Одноразовий імпорт JSON тижня 9: Виконано. `dotnet run --project src/Cli -- db-import [--path data/catalog.json] [--db <файл>]` читає масив примірників (`id, isbn, isIssued, title, genre`) через `FileBookStore`, групує за ISBN у книги, примірники стають рядками `Copies` з тим самим інвентарним номером і прапорцем `isIssued`. Автора і року у форматі тижня 9 немає, тому записується «Невідомий автор» і поточний рік. ISBN, що вже є в базі, пропускаються, тому повторний запуск нічого не дублює; усе виконується в одній транзакції.  
 Тест сховища на SQLite в пам'яті: Виконано. `tests/Infrastructure.Tests/SqliteMemoryDatabase` відкриває `SqliteConnection("Data Source=:memory:")`, тримає його відкритим і застосовує міграції. Тести перевіряють таблиці й історію міграцій, відновлення через `Book.Create`, унікальний ISBN, зміну кількості примірників, каскадне видалення, асинхронне сховище і скасування.  
 Повна еволюція до `IAsyncCatalogStore`: Виконано. `Core/Abstractions/IAsyncCatalogStore` (усі методи async з `CancellationToken`), `Core/Services/AsyncCatalogService`, `Infrastructure/EfAsyncCatalogStore` (`ToListAsync`, `SingleOrDefaultAsync`, `SaveChangesAsync`). Усі п'ять endpoint-ів Api асинхронні і приймають `CancellationToken` запиту, Api реєструє лише `IAsyncCatalogStore`. Синхронний `EfCatalogStore` лишився для контракту `ICatalogStore` і перевіряється окремими тестами, у сценарії Api два контракти не змішуються. Тестів разом 85 (Core.Tests 58, Infrastructure.Tests 12, Api.Tests 15).  
+
+**Лабораторна робота 12**  
+Видалення з підтвердженням і оновленням списку без повного перезавантаження: Виконано. Кнопка «Видалити» в рядку замінюється питанням «Видалити «назва»?» з кнопками «Так» і «Ні». Після `DELETE` (204) компонент повторно запитує поточну сторінку через `BooksApiClient` і показує «Книгу «...» видалено.», сторінка браузера не перезавантажується (InteractiveServer оновлює лише змінений DOM).  
+Пошук і сортування на боці Api: Виконано. `GET /api/books?author=&search=&sort=&page=&pageSize=`, допустимі `sort`: `author`, `-author`, `title`, `-title`, `year`, `-year`, `copies`, `-copies` (`Contracts.BookSort`), невідоме значення дає 400 з полем `Sort`. Сортування і фільтрацію виконує `AsyncCatalogService.FindAsync`, UI лише передає параметри в query string. Тести `SortAndCorsTests`.  
+Спільний проєкт `src/Contracts`: Виконано. `BookDto`, `SaveBookRequest`, `PagedResponse<T>`, `BookSort` використовують і Api, і Web. Плюси: одна структура JSON для сервера і клієнта, розбіжність імен полів знаходить компілятор, ключі сортування не дублюються. Мінуси: Api і Web зв'язані версією збірки, зміна контракту вимагає одночасного оновлення обох, у спільний проєкт легко затягнути щось зайве (DataAnnotations UI або доменні типи), а сторонній клієнт іншою мовою все одно мусить покладатися на OpenAPI. Тому в Contracts лише прості record-и без залежностей, а модель форми з атрибутами (`BookFormModel`) лишилась у Web.  
+Скасування запиту через `CancellationTokenSource`: Виконано. `Books.razor` перед кожним новим запитом (введення в полі автора або пошуку з затримкою 300 мс, зміна сортування, сторінки) скасовує попередній `CancellationTokenSource`, тому застаріла відповідь не перезапише нову; лічильник «Скасовано застарілих запитів до Api» показує це на сторінці. `BookEdit.razor` скасовує завантаження книги при зміні `Id`, обидві сторінки реалізують `IDisposable` і скасовують запит при швидкому переході на іншу сторінку. Тест `CancelledToken_StopsRequest`. Тестів разом 98 (Core.Tests 58, Infrastructure.Tests 12, Api.Tests 19, Web.Tests 9).  
 
 </details>

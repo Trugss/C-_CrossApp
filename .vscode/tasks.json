@@ -663,6 +663,136 @@
         "showReuseMessage": false,
         "echo": true
       }
+    },
+    {
+      "label": "ЛР12: build",
+      "type": "shell",
+      "command": "dotnet build -v q -nologo",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР12: api",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; dotnet run --project src/Api --no-build --urls http://localhost:5080",
+      "problemMatcher": {
+        "owner": "lab12",
+        "pattern": {
+          "regexp": "^__lab12_never__$"
+        },
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "^__lab12_never__$",
+          "endsPattern": "Now listening on"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true,
+        "group": "lab12"
+      },
+      "isBackground": true
+    },
+    {
+      "label": "ЛР12: web",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; dotnet run --project src/Web --no-build --urls http://localhost:5090",
+      "problemMatcher": {
+        "owner": "lab12",
+        "pattern": {
+          "regexp": "^__lab12_never__$"
+        },
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "^__lab12_never__$",
+          "endsPattern": "Now listening on"
+        }
+      },
+      "presentation": {
+        "panel": "dedicated",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true,
+        "group": "lab12"
+      },
+      "isBackground": true
+    },
+    {
+      "label": "ЛР12: запуск api і web",
+      "problemMatcher": [],
+      "dependsOn": [
+        "ЛР12: build",
+        "ЛР12: api",
+        "ЛР12: web"
+      ],
+      "dependsOrder": "sequence"
+    },
+    {
+      "label": "ЛР12: контракт і CORS",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; 'GET ?sort=-year&pageSize=3'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?sort=-year&pageSize=3'); 'GET ?sort=price'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?sort=price'); 'OPTIONS з Origin http://localhost:5090'; curl.exe -s -i -X OPTIONS $u -H 'Origin: http://localhost:5090' -H 'Access-Control-Request-Method: POST' | Select-String 'HTTP/|Access-Control'; ''; 'OPTIONS з Origin http://evil.example'; curl.exe -s -i -X OPTIONS $u -H 'Origin: http://evil.example' -H 'Access-Control-Request-Method: POST' | Select-String 'HTTP/|Access-Control'",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР12: відкрити каталог",
+      "type": "shell",
+      "command": "Start-Process msedge 'http://localhost:5090/books'",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР12: відкрити неіснуючий id",
+      "type": "shell",
+      "command": "Start-Process msedge 'http://localhost:5090/books/ffffffff'",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР12: Web без Infrastructure",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'src/Web/Web.csproj:'; Select-String -Path src/Web/Web.csproj -Pattern 'Reference'; ''; 'src/Web/appsettings.json:'; Get-Content src/Web/appsettings.json; ''; 'localhost у .razor і .cs файлах Web: ' + (Get-ChildItem src/Web -Recurse -Include *.razor,*.cs | Where-Object { $_.FullName -notmatch '\\\\(bin|obj)\\\\' } | Select-String 'localhost' | Measure-Object).Count; 'ConnectionStrings у Web: ' + (Get-ChildItem src/Web -Recurse -Include *.json,*.cs | Where-Object { $_.FullName -notmatch '\\\\(bin|obj)\\\\' } | Select-String 'ConnectionStrings' | Measure-Object).Count",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР12: dotnet test",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; dotnet test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
     }
   ]
 }
