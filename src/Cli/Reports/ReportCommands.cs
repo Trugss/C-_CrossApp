@@ -11,9 +11,10 @@ public static class ReportCommands
         "report-readers | report-overdue-details | report-query | report-deferred | report-bench | report-all\n" +
         "import [--path <файл>] [--stream] [--delay <мс>] [--cancel-after <мс>] [--timeout <мс>]\n" +
         "config | export | load [--path <файл>]   --data-path=<каталог> --format=json|csv\n" +
+        "db-import [--path <json тижня 9>] [--db <файл .db>] | db-info [--db <файл .db>]\n" +
         "прапорці: --n <число> (розмір топу / поріг / кількість записів), --empty (порожнє джерело)";
 
-    private static readonly string[] OptionsWithValue = ["--import", "--n", "--path", "--delay", "--cancel-after", "--timeout"];
+    private static readonly string[] OptionsWithValue = ["--import", "--n", "--path", "--delay", "--cancel-after", "--timeout", "--db"];
 
     public static string? ParseCommand(string[] args)
     {

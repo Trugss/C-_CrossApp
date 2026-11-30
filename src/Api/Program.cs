@@ -5,8 +5,11 @@ using Api.Validation;
 using Core;
 using Core.Abstractions;
 using Core.Services;
-using Core.Storage;
 using FluentValidation;
+using Infrastructure;
+using Infrastructure.Persistence;
+using Infrastructure.Seeding;
+using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,11 +20,28 @@ builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping);
 
-builder.Services.AddSingleton<ICatalogStore>(_ => new InMemoryCatalogStore(SampleData.Catalog()));
-builder.Services.AddScoped<CatalogService>();
+var connectionString = DatabasePath.Resolve(
+    builder.Configuration.GetConnectionString("AppDb"), builder.Environment.ContentRootPath);
+
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(connectionString));
+builder.Services.AddScoped<IAsyncCatalogStore, EfAsyncCatalogStore>();
+builder.Services.AddScoped<AsyncCatalogService>();
 builder.Services.AddValidatorsFromAssemblyContaining<SaveBookRequestValidator>();
 
 var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+
+    if (app.Configuration.GetValue<bool>("Database:Seed"))
+    {
+        var seeded = CatalogSeeder.SeedIfEmpty(db, SampleData.Catalog());
+        app.Logger.LogInformation("База {Path}: seeder додав {Count} книг", DatabasePath.FileOf(connectionString), seeded);
+    }
+}
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

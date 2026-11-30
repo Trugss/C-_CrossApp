@@ -59,6 +59,12 @@ if (useFile)
     Console.WriteLine($"Файл даних: {dataPath}");
 
 var command = ReportCommands.ParseCommand(args) ?? "demo";
+if (DbCommands.Commands.Contains(command))
+{
+    Console.WriteLine();
+    return DbCommands.Run(command, settings, log, args);
+}
+
 if (command == "import")
 {
     Console.WriteLine();

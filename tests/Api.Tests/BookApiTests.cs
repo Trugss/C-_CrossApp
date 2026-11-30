@@ -3,18 +3,13 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Api.Contracts;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Extensions.Logging;
 
 namespace Api.Tests;
 
-public sealed class BookApiTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public sealed class BookApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
-    private readonly HttpClient _client = factory
-        .WithWebHostBuilder(b => b.ConfigureLogging(l => l.ClearProviders()))
-        .CreateClient();
+    private readonly HttpClient _client = factory.CreateClient();
 
     private static SaveBookRequest NewRequest(string isbn, string title = "Земля") =>
         new(isbn, title, "Ольга Кобилянська", 2021, 3);

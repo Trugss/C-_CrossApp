@@ -554,6 +554,115 @@
         "showReuseMessage": false,
         "echo": true
       }
+    },
+    {
+      "label": "ЛР11: залежності csproj",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'src/Core/Core.csproj'; Get-Content src/Core/Core.csproj; ''; 'src/Infrastructure/Infrastructure.csproj'; Get-Content src/Infrastructure/Infrastructure.csproj; ''; 'Пакети EF у Core: ' + (Select-String -Path src/Core/Core.csproj -Pattern EntityFrameworkCore | Measure-Object).Count",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР11: database update з нуля",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Remove-Item src/Api/data/app.db* -ErrorAction SilentlyContinue; 'app.db існує: ' + (Test-Path src/Api/data/app.db); dotnet tool restore; dotnet ef database update --project src/Infrastructure --startup-project src/Api; ''; dotnet ef migrations list --project src/Infrastructure --startup-project src/Api; ''; 'app.db існує: ' + (Test-Path src/Api/data/app.db)",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР11: db-info",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; dotnet run --project src/Cli -- db-info",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР11: збереження між запусками",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080'; $j = 'Content-Type: application/json'; dotnet build src/Api -v q -nologo | Out-Null; $exe = (Resolve-Path 'src/Api/bin/Debug/net10.0/Api.exe').Path; $env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:ASPNETCORE_URLS = $u; $p = Start-Process $exe -WorkingDirectory 'src/Api' -PassThru -WindowStyle Hidden; while (-not (curl.exe -s ($u + '/health'))) { Start-Sleep -Milliseconds 300 }; ('1) Api запущено, PID ' + $p.Id); 'POST /api/books'; $c = curl.exe -s -X POST ($u + '/api/books') -H $j --data-binary '@data/api/book-lab11.json'; $c; $id = ($c | ConvertFrom-Json).id; 'POST з тим самим ISBN'; curl.exe -s -w '\\n-> %{http_code}\\n' -X POST ($u + '/api/books') -H $j --data-binary '@data/api/book-lab11.json'; Stop-Process -Id $p.Id; $p.WaitForExit(); '2) Api зупинено'; $p = Start-Process $exe -WorkingDirectory 'src/Api' -PassThru -WindowStyle Hidden; while (-not (curl.exe -s ($u + '/health'))) { Start-Sleep -Milliseconds 300 }; ('3) Api запущено знову, PID ' + $p.Id); ('GET /api/books/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '/api/books/' + $id); ('GET /api/books?author=франко'); curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '/api/books?author=%D1%84%D1%80%D0%B0%D0%BD%D0%BA%D0%BE'); Stop-Process -Id $p.Id",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР11: migrations script і Down",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'SQL другої міграції перед застосуванням:'; dotnet ef migrations script InitialCreate AddAuthorIndex --project src/Infrastructure --startup-project src/Api; ''; 'Відкат до InitialCreate (Down):'; dotnet ef database update InitialCreate --project src/Infrastructure --startup-project src/Api; dotnet ef migrations list --project src/Infrastructure --startup-project src/Api; ''; 'Повторне застосування (Up):'; dotnet ef database update --project src/Infrastructure --startup-project src/Api; dotnet ef migrations list --project src/Infrastructure --startup-project src/Api",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР11: db-import JSON тижня 9",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'Перший запуск:'; dotnet run --project src/Cli -- db-import --path data/catalog.json; ''; 'Повторний запуск:'; dotnet run --no-build --project src/Cli -- db-import --path data/catalog.json",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР11: api",
+      "type": "shell",
+      "command": "dotnet run --project src/Api",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "dedicated",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      },
+      "isBackground": true
+    },
+    {
+      "label": "ЛР11: Scalar",
+      "type": "shell",
+      "command": "Start-Process msedge 'http://localhost:5080/scalar/v1#tag/books'",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР11: dotnet test",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; dotnet test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
     }
   ]
 }

@@ -430,6 +430,71 @@ Content-Type: application/problem+json
 
 **DTO.** Назовні віддається лише `BookDto`, доменний `Book` у JSON не потрапляє. Поля JSON у camelCase, кирилиця без `\u` екранування (`UnsafeRelaxedJsonEscaping`).
 
+## EF Core + SQLite: міграції, зв'язок 1:N (ЛР11)
+
+Сховище каталогу `/api/books` перенесено з пам'яті в SQLite. Маршрути, `BookDto` і формат JSON не змінились, змінились лише реєстрація в DI і новий проєкт `src/Infrastructure`. Сервер БД ставити не треба: SQLite це один файл, рушій приходить пакетом `Microsoft.EntityFrameworkCore.Sqlite`.
+
+**Напрямок залежностей.**
+
+```
+Core            (домен і інтерфейси, без EF Core)
+  ^
+Infrastructure  (EF Core, SQLite, реалізує інтерфейси Core)
+  ^
+Api, Cli        (реєструють конкретні реалізації)
+```
+
+`src/Core/Core.csproj` не має жодного пакета EntityFrameworkCore. `Microsoft.EntityFrameworkCore.Design` доданий і в Infrastructure, і в Api (у пакета `PrivateAssets`, транзитивно він не передається).
+
+**Що додано.**
+
+* `Infrastructure/Persistence/BookRow` і `CopyRow`: моделі зберігання з публічними сетерами. Варіант «Бібліотека»: `Book 1:N Copy`, де `CopyRow` це фізичний примірник (інвентарний номер, стан `CopyCondition`, чи виданий). Доменний `Book` не змінено і навігації до нього не додано.
+* `Infrastructure/Persistence/AppDbContext`: Fluent API (string-ключ до 32 символів, обов'язкові поля і довжини з констант `Book`, унікальний `Isbn`, унікальний `InventoryNumber`, зовнішній ключ `Copies.BookId`, `DeleteBehavior.Cascade`, `Condition` зберігається рядком).
+* `Infrastructure/Persistence/BookRowMapper`: `BookRow → Book` лише через `Book.Create`, `Book → BookRow`, синхронізація кількості примірників (нові `CopyRow` з номерами `<id>-001...`, зменшення видаляє лише невидані, інакше `DomainException`).
+* `Infrastructure/EfCatalogStore : ICatalogStore` (синхронний контракт ЛР5/ЛР10 без змін): читання `AsNoTracking`, запис `SaveChanges`.
+* `Infrastructure/EfAsyncCatalogStore : IAsyncCatalogStore` і `Core/Services/AsyncCatalogService` (додаткове завдання 5).
+* `Infrastructure/DatabasePath`: відносний `Data Source` перетворюється на абсолютний від `ContentRootPath` через `Path.Combine`, каталог створюється.
+* `Infrastructure/Migrations`: `InitialCreate`, `AddAuthorIndex` і знімок моделі (у git).
+* `Infrastructure/Seeding/CatalogSeeder`, `Infrastructure/Import/CopyJsonDbImporter`, команди Cli `db-import` і `db-info`.
+* `tests/Infrastructure.Tests`: тести сховищ на SQLite в пам'яті.
+
+**Схема.**
+
+| Таблиця | Поле | Тип SQLite | Обмеження |
+|---|---|---|---|
+| Books | Id | TEXT(32) | PK |
+| Books | Isbn | TEXT(20) | NOT NULL, UNIQUE |
+| Books | Title | TEXT(200) | NOT NULL |
+| Books | Author | TEXT(100) | NOT NULL, індекс |
+| Books | Year, Copies | INTEGER | NOT NULL |
+| Copies | Id | INTEGER | PK, AUTOINCREMENT |
+| Copies | BookId | TEXT(32) | NOT NULL, FK → Books.Id, ON DELETE CASCADE |
+| Copies | InventoryNumber | TEXT(40) | NOT NULL, UNIQUE |
+| Copies | Condition | TEXT(16) | NOT NULL (New, Good, Worn, Damaged) |
+| Copies | IsIssued | INTEGER | NOT NULL |
+
+**Конфігурація.** Ключ `ConnectionStrings:AppDb` у `src/Api/appsettings.json`: `Data Source=data/app.db`, тобто файл `src/Api/data/app.db` незалежно від поточного каталогу. Перевизначення через змінну оточення: `ConnectionStrings__AppDb="Data Source=D:/db/app.db"`. У Development Api на старті виконує `Database.Migrate()` і, якщо `Database:Seed = true` (`appsettings.Development.json`), заповнює порожню таблицю. У Production схема оновлюється лише командою `dotnet ef database update`.
+
+**Команди міграцій.** `dotnet-ef` встановлено локальним інструментом (`dotnet-tools.json` у корені), тому досить `dotnet tool restore`. Глобальний варіант: `dotnet tool install --global dotnet-ef --version "10.*"`.
+
+```
+dotnet tool restore
+dotnet ef migrations add InitialCreate --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+dotnet ef migrations list --project src/Infrastructure --startup-project src/Api
+dotnet ef migrations script --project src/Infrastructure --startup-project src/Api
+```
+
+**Як скинути БД.** Зупинити Api, потім `dotnet ef database drop --force --project src/Infrastructure --startup-project src/Api` (або видалити `src/Api/data/app.db`, `app.db-shm`, `app.db-wal`) і виконати `dotnet ef database update`. Схема відтворюється з міграцій без правок коду. Файли `*.db`, `*.db-shm`, `*.db-wal` у `.gitignore`.
+
+**Перегляд БД.** DB Browser for SQLite, розширення VS Code «SQLite Viewer», `sqlite3 src/Api/data/app.db ".tables"` або без сторонніх програм: `dotnet run --project src/Cli -- db-info` (таблиці, застосовані міграції, кількість рядків і список книг з кількістю виданих примірників).
+
+**Збереження між запусками.** POST через Scalar або `curl.exe`, Ctrl+C, повторний `dotnet run --project src/Api`, `GET /api/books/{id}` повертає той самий запис. Повторний POST з тим самим ISBN дає 409 (перевірка перед вставкою, а `DbUpdateException` з `UNIQUE constraint failed` перетворюється на `DomainException`), а не 500.
+
+**Чому міграції, а не `EnsureCreated`.** `EnsureCreated` створює схему один раз і не вміє її змінювати: після зміни моделі базу довелося б видаляти разом з даними. Міграції зберігають кожну зміну схеми як клас з `Up` і `Down` у git, `__EFMigrationsHistory` показує, які з них уже застосовані, тому будь-яка копія бази оновлюється до потрібної версії командою `database update` без втрати даних, а SQL можна переглянути заздалегідь (`migrations script`).
+
+**DI.** `AddDbContext<AppDbContext>` реєструє контекст як Scoped: на кожен HTTP-запит свій екземпляр, бо `DbContext` не потокобезпечний. Сховище і сервіс теж Scoped. У VS Code є задачі `ЛР11: ...` (Terminal → Run Task).
+
 <details>
 <summary><b>Додаткові завдання</b></summary>
 
@@ -496,5 +561,12 @@ Stopwatch на 100 000 записів: Виконано (`ReportBenchmark.Run`, 
 FluentValidation через `AddEndpointFilter`: Виконано. `SaveBookRequestValidator` і `BookListQueryValidator` реєструються `AddValidatorsFromAssemblyContaining`, `ValidationFilter<T>` викликає валідатор до обробника і повертає `TypedResults.ValidationProblem(result.ToDictionary())`. Метод-розширення `.Validate<T>()` також додає 400 в OpenAPI.  
 `DomainException` → 409 окремим обробником: Виконано. `DomainExceptionHandler : IExceptionHandler` (`AddExceptionHandler`) повертає ProblemDetails зі статусом 409 і повідомленням бізнес-правила, наприклад POST з ISBN, який уже є в каталозі. Решта винятків іде у стандартний обробник і дає 500 без деталей.  
 Інтеграційні тести на `WebApplicationFactory<Program>`: Виконано. `tests/Api.Tests/BookApiTests`: POST дає 201, GET за `Location` дає 200 з тим самим DTO; повний цикл CRUD з 404 після DELETE; 400 з полями; 400 на порожнє тіло, `"copies":"abc"` і битий JSON; 409; 500 без слова Exception; фільтр і пагінація; OpenAPI описує всі 5 маршрутів. Разом тестів 71 (Core.Tests 58, Api.Tests 13).  
+
+**Лабораторна робота 11**  
+Друга міграція з Up/Down і `migrations script`: Виконано. `AddAuthorIndex` додає індекс `IX_Books_Author` (у `Up` `CreateIndex`, у `Down` `DropIndex`). SQL перед застосуванням: `dotnet ef migrations script InitialCreate AddAuthorIndex --project src/Infrastructure --startup-project src/Api`. Відкат на попередню версію: `dotnet ef database update InitialCreate ...` (виконується `Down`), повернення: `dotnet ef database update`.  
+Початкові дані: Виконано. `Infrastructure/Seeding/CatalogSeeder.SeedIfEmpty` додає 8 книг з `SampleData.Catalog()` лише коли таблиця `Books` порожня, вмикається ключем `Database:Seed` (у Development). Тести `Seeder_AddsBooksOnlyToEmptyTable` і `Seeder_FillsOnlyEmptyDatabase` (видалена книга не повертається після перезапуску).  
+Одноразовий імпорт JSON тижня 9: Виконано. `dotnet run --project src/Cli -- db-import [--path data/catalog.json] [--db <файл>]` читає масив примірників (`id, isbn, isIssued, title, genre`) через `FileBookStore`, групує за ISBN у книги, примірники стають рядками `Copies` з тим самим інвентарним номером і прапорцем `isIssued`. Автора і року у форматі тижня 9 немає, тому записується «Невідомий автор» і поточний рік. ISBN, що вже є в базі, пропускаються, тому повторний запуск нічого не дублює; усе виконується в одній транзакції.  
+Тест сховища на SQLite в пам'яті: Виконано. `tests/Infrastructure.Tests/SqliteMemoryDatabase` відкриває `SqliteConnection("Data Source=:memory:")`, тримає його відкритим і застосовує міграції. Тести перевіряють таблиці й історію міграцій, відновлення через `Book.Create`, унікальний ISBN, зміну кількості примірників, каскадне видалення, асинхронне сховище і скасування.  
+Повна еволюція до `IAsyncCatalogStore`: Виконано. `Core/Abstractions/IAsyncCatalogStore` (усі методи async з `CancellationToken`), `Core/Services/AsyncCatalogService`, `Infrastructure/EfAsyncCatalogStore` (`ToListAsync`, `SingleOrDefaultAsync`, `SaveChangesAsync`). Усі п'ять endpoint-ів Api асинхронні і приймають `CancellationToken` запиту, Api реєструє лише `IAsyncCatalogStore`. Синхронний `EfCatalogStore` лишився для контракту `ICatalogStore` і перевіряється окремими тестами, у сценарії Api два контракти не змішуються. Тестів разом 85 (Core.Tests 58, Infrastructure.Tests 12, Api.Tests 15).  
 
 </details>

@@ -487,3 +487,8 @@ secrets.json
 *.json.tmp
 data/library.json
 data/library.csv
+
+# SQLite (ЛР11)
+*.db
+*.db-shm
+*.db-wal

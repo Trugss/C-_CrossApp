@@ -1,6 +1,5 @@
 using Api.Contracts;
 using Api.Validation;
-using Core.Abstractions;
 using Core.Services;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -12,22 +11,22 @@ public static class BookEndpoints
     {
         var group = app.MapGroup("/api/books").WithTags("Books");
 
-        group.MapGet("/", ([AsParameters] BookListQuery query, CatalogService catalog) =>
-                TypedResults.Ok(catalog.Find(query.Author, query.Search, query.Page, query.PageSize).ToResponse()))
+        group.MapGet("/", async ([AsParameters] BookListQuery query, AsyncCatalogService catalog, CancellationToken ct) =>
+                TypedResults.Ok((await catalog.FindAsync(query.Author, query.Search, query.Page, query.PageSize, ct)).ToResponse()))
             .Validate<BookListQuery>()
             .WithName("ListBooks")
             .WithSummary("Список книг з фільтром за автором, пошуком і пагінацією");
 
-        group.MapGet("/{id}", Results<Ok<BookDto>, NotFound> (string id, ICatalogStore store) =>
-                store.GetById(id) is { } found
+        group.MapGet("/{id}", async Task<Results<Ok<BookDto>, NotFound>> (string id, AsyncCatalogService catalog, CancellationToken ct) =>
+                await catalog.GetAsync(id, ct) is { } found
                     ? TypedResults.Ok(found.ToDto())
                     : TypedResults.NotFound())
             .WithName("GetBook")
             .WithSummary("Книга за id");
 
-        group.MapPost("/", Created<BookDto> (SaveBookRequest request, CatalogService catalog) =>
+        group.MapPost("/", async Task<Created<BookDto>> (SaveBookRequest request, AsyncCatalogService catalog, CancellationToken ct) =>
             {
-                var created = catalog.Create(request.Isbn, request.Title, request.Author, request.Year, request.Copies);
+                var created = await catalog.CreateAsync(request.Isbn, request.Title, request.Author, request.Year, request.Copies, ct);
                 return TypedResults.Created($"/api/books/{created.Id}", created.ToDto());
             })
             .Validate<SaveBookRequest>()
@@ -35,8 +34,9 @@ public static class BookEndpoints
             .WithName("CreateBook")
             .WithSummary("Додати книгу");
 
-        group.MapPut("/{id}", Results<Ok<BookDto>, NotFound> (string id, SaveBookRequest request, CatalogService catalog) =>
-                catalog.Replace(id, request.Isbn, request.Title, request.Author, request.Year, request.Copies) is { } replaced
+        group.MapPut("/{id}", async Task<Results<Ok<BookDto>, NotFound>> (string id, SaveBookRequest request,
+                    AsyncCatalogService catalog, CancellationToken ct) =>
+                await catalog.ReplaceAsync(id, request.Isbn, request.Title, request.Author, request.Year, request.Copies, ct) is { } replaced
                     ? TypedResults.Ok(replaced.ToDto())
                     : TypedResults.NotFound())
             .Validate<SaveBookRequest>()
@@ -44,8 +44,8 @@ public static class BookEndpoints
             .WithName("ReplaceBook")
             .WithSummary("Повністю замінити книгу");
 
-        group.MapDelete("/{id}", Results<NoContent, NotFound> (string id, CatalogService catalog) =>
-                catalog.Delete(id)
+        group.MapDelete("/{id}", async Task<Results<NoContent, NotFound>> (string id, AsyncCatalogService catalog, CancellationToken ct) =>
+                await catalog.DeleteAsync(id, ct)
                     ? TypedResults.NoContent()
                     : TypedResults.NotFound())
             .WithName("DeleteBook")
