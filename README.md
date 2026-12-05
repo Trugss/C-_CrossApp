@@ -591,12 +591,16 @@ dotnet test                           # 109 тестів
 
 ## Запуск у Docker (ЛР14)
 
-Потрібен Docker Desktop (або Podman з Compose). Усе запускається з кореня репозиторію однією командою:
+Потрібен Docker Engine з Compose: Docker у WSL2 або Docker Desktop. Усе запускається з кореня репозиторію однією командою. У WSL Windows-диск змонтовано в `/mnt/c`, тому каталог проєкту той самий:
 
 ```
-copy .env.example .env        # необов'язково: порти і назва файлу БД (Linux/macOS: cp)
-docker compose up --build     # з -d у фоні
+cd "/mnt/c/Users/<user>/.../CrossApp"   # у терміналі WSL
+sudo systemctl start docker           # або sudo dockerd &, якщо демон не запущений
+cp .env.example .env                  # необов'язково: порти і назва файлу БД
+docker compose up --build             # з -d у фоні
 ```
+
+З PowerShell у корені репозиторію те саме через `wsl docker compose up --build -d`, задачі VS Code «ЛР14: ...» викликають `wsl -e docker`. WSL2 прокидає порти на `localhost` Windows, тому Api і Web відкриваються в браузері Windows за `http://localhost:8080` і `http://localhost:5090`.
 
 | Команда | Що робить |
 |---|---|

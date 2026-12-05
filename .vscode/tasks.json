@@ -869,7 +869,7 @@
     {
       "label": "ЛР14: docker compose up --build",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; docker compose up --build -d; ''; docker compose ps",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; wsl -e docker compose up --build -d; ''; wsl -e docker compose ps",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -881,7 +881,7 @@
     {
       "label": "ЛР14: compose ps і images",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'docker compose ps'; docker compose ps; ''; 'docker images'; docker images --format 'table {{.Repository}}:{{.Tag}}\\t{{.Size}}' | Select-String 'REPOSITORY|crossapp|dotnet'",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'docker compose ps'; wsl -e docker compose ps; ''; 'docker images'; wsl -e docker images --format 'table {{.Repository}}:{{.Tag}}\\t{{.Size}}' | Select-String 'REPOSITORY|crossapp|dotnet'",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -893,7 +893,7 @@
     {
       "label": "ЛР14: logs api",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; docker compose logs api | Select-String 'міграц|seeder|Now listening|Application started' | Select-Object -First 6",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; wsl -e docker compose logs api | Select-String 'міграц|seeder|Now listening|Application started' | Select-Object -First 6",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -917,7 +917,7 @@
     {
       "label": "ЛР14: дані переживають down і up",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; while (-not (curl.exe -s 'http://localhost:8080/health')) { Start-Sleep -Milliseconds 500 }; $u = 'http://localhost:8080/api/v1/books'; $j = 'Content-Type: application/json'; '1) POST'; $c = curl.exe -s -X POST $u -H $j --data-binary '@data/api/book-lab14.json'; $c; $id = ($c | ConvertFrom-Json).id; ''; '2) docker compose down'; docker compose down 2>&1 | Select-String 'Removed'; ''; '3) docker compose up -d'; docker compose up -d 2>&1 | Select-String 'Started|Healthy'; while (-not (curl.exe -s 'http://localhost:8080/health')) { Start-Sleep -Milliseconds 500 }; ''; ('4) GET /api/v1/books/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '/' + $id); 'Файл на хості:'; Get-ChildItem data\\*.db | Format-Table Name, Length, LastWriteTime -AutoSize",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; while (-not (curl.exe -s 'http://localhost:8080/health')) { Start-Sleep -Milliseconds 500 }; $u = 'http://localhost:8080/api/v1/books'; $j = 'Content-Type: application/json'; '1) POST'; $c = curl.exe -s -X POST $u -H $j --data-binary '@data/api/book-lab14.json'; $c; $id = ($c | ConvertFrom-Json).id; ''; '2) docker compose down'; wsl -e docker compose down 2>&1 | Select-String 'Removed'; ''; '3) docker compose up -d'; wsl -e docker compose up -d 2>&1 | Select-String 'Started|Healthy'; while (-not (curl.exe -s 'http://localhost:8080/health')) { Start-Sleep -Milliseconds 500 }; ''; ('4) GET /api/v1/books/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '/' + $id); 'Файл на хості:'; Get-ChildItem data\\*.db | Format-Table Name, Length, LastWriteTime -AutoSize",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -929,7 +929,7 @@
     {
       "label": "ЛР14: restart api і GET",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:8080/api/v1/books'; $j = 'Content-Type: application/json'; 'docker compose restart api'; docker compose restart api; while (-not (curl.exe -s 'http://localhost:8080/health')) { Start-Sleep -Milliseconds 500 }; ''; 'GET /api/v1/books?author=Нечуй'; curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '?author=%D0%9D%D0%B5%D1%87%D1%83%D0%B9')",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:8080/api/v1/books'; $j = 'Content-Type: application/json'; 'docker compose restart api'; wsl -e docker compose restart api; while (-not (curl.exe -s 'http://localhost:8080/health')) { Start-Sleep -Milliseconds 500 }; ''; 'GET /api/v1/books?author=Нечуй'; curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '?author=%D0%9D%D0%B5%D1%87%D1%83%D0%B9')",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -941,7 +941,7 @@
     {
       "label": "ЛР14: buildx linux/amd64 і linux/arm64",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; docker buildx build --platform linux/amd64,linux/arm64 -t crossapp-api:multi . 2>&1 | Select-Object -Last 4; ''; docker image ls --tree | Select-String -Context 0,2 'crossapp-api:multi'",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; wsl -e docker buildx build --platform linux/amd64,linux/arm64 -t crossapp-api:multi . 2>&1 | Select-Object -Last 4; ''; wsl -e docker image ls --tree | Select-String -Context 0,2 'crossapp-api:multi'",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -977,7 +977,7 @@
     {
       "label": "ЛР14: docker compose down",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; docker compose down",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; wsl -e docker compose down",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
