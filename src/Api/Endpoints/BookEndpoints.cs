@@ -1,5 +1,6 @@
 using Api.Contracts;
 using Api.Validation;
+using Contracts;
 using Core.Services;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -12,10 +13,10 @@ public static class BookEndpoints
         var group = app.MapGroup("/api/books").WithTags("Books");
 
         group.MapGet("/", async ([AsParameters] BookListQuery query, AsyncCatalogService catalog, CancellationToken ct) =>
-                TypedResults.Ok((await catalog.FindAsync(query.Author, query.Search, query.Page, query.PageSize, ct)).ToResponse()))
+                TypedResults.Ok((await catalog.FindAsync(query.Author, query.Search, query.Page, query.PageSize, query.Sort, ct)).ToResponse()))
             .Validate<BookListQuery>()
             .WithName("ListBooks")
-            .WithSummary("Список книг з фільтром за автором, пошуком і пагінацією");
+            .WithSummary("Список книг з фільтром за автором, пошуком, сортуванням і пагінацією");
 
         group.MapGet("/{id}", async Task<Results<Ok<BookDto>, NotFound>> (string id, AsyncCatalogService catalog, CancellationToken ct) =>
                 await catalog.GetAsync(id, ct) is { } found

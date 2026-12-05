@@ -1,0 +1,221 @@
+@page "/books"
+@implements IDisposable
+@inject BooksApiClient Api
+
+<PageTitle>Каталог книг</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="mb-0">Каталог книг</h1>
+    <a class="btn btn-primary" href="books/new">Додати книгу</a>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col-md-4">
+        <input class="form-control" placeholder="Автор" value="@author" @oninput="OnAuthorInput" />
+    </div>
+    <div class="col-md-4">
+        <input class="form-control" placeholder="Пошук: назва, автор або ISBN" value="@search" @oninput="OnSearchInput" />
+    </div>
+    <div class="col-md-4">
+        <select class="form-select" value="@sort" @onchange="OnSortChanged">
+            @foreach (var option in BookSort.Options)
+            {
+                <option value="@option.Key">@option.Value</option>
+            }
+        </select>
+    </div>
+</div>
+
+@if (!string.IsNullOrEmpty(Saved))
+{
+    <div class="alert alert-success">Збережено: «@Saved».</div>
+}
+
+@if (notice is not null)
+{
+    <div class="alert alert-info">@notice</div>
+}
+
+@if (error is not null)
+{
+    <div class="alert alert-danger d-flex justify-content-between align-items-center">
+        <span>@error</span>
+        <button class="btn btn-sm btn-outline-danger" @onclick="() => LoadAsync()">Повторити</button>
+    </div>
+}
+else if (catalog is null)
+{
+    <p><em>Завантаження…</em></p>
+}
+else if (catalog.Items.Count == 0)
+{
+    <p>@(HasFilter ? "За цим запитом нічого не знайдено." : "Записів ще немає.")</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>Назва</th>
+                <th>Автор</th>
+                <th>Рік</th>
+                <th>ISBN</th>
+                <th class="text-end">Примірників</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var book in catalog.Items)
+            {
+                <tr>
+                    <td>@book.Title</td>
+                    <td>@book.Author</td>
+                    <td>@book.Year</td>
+                    <td class="text-nowrap">@book.Isbn</td>
+                    <td class="text-end">@book.Copies</td>
+                    <td class="text-end text-nowrap">
+                        @if (confirmId == book.Id)
+                        {
+                            <span class="me-2">Видалити «@book.Title»?</span>
+                            <button class="btn btn-sm btn-danger me-1" disabled="@deleting" @onclick="() => DeleteAsync(book)">Так</button>
+                            <button class="btn btn-sm btn-secondary" disabled="@deleting" @onclick="() => confirmId = null">Ні</button>
+                        }
+                        else
+                        {
+                            <a class="btn btn-sm btn-outline-primary me-1" href="@($"books/{book.Id}")">Редагувати</a>
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => confirmId = book.Id">Видалити</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="d-flex justify-content-between align-items-center">
+        <span class="text-muted">Сторінка @catalog.Page з @PageCount, всього книг: @catalog.Total</span>
+        <div>
+            <button class="btn btn-sm btn-outline-secondary me-1" disabled="@(catalog.Page <= 1)" @onclick="() => GoToAsync(catalog.Page - 1)">Назад</button>
+            <button class="btn btn-sm btn-outline-secondary" disabled="@(catalog.Page >= PageCount)" @onclick="() => GoToAsync(catalog.Page + 1)">Далі</button>
+        </div>
+    </div>
+}
+
+@if (cancelled > 0)
+{
+    <p class="text-muted small mt-3">Скасовано застарілих запитів до Api: @cancelled</p>
+}
+
+@code {
+    private const int PageSize = 5;
+    private const int TypingDelayMs = 300;
+
+    [SupplyParameterFromQuery]
+    public string? Saved { get; set; }
+
+    private PagedResponse<BookDto>? catalog;
+    private string? error;
+    private string? notice;
+    private string? author;
+    private string? search;
+    private string sort = BookSort.Default;
+    private int currentPage = 1;
+    private string? confirmId;
+    private bool deleting;
+    private int cancelled;
+    private bool inFlight;
+    private CancellationTokenSource? cts;
+
+    private bool HasFilter => !string.IsNullOrWhiteSpace(author) || !string.IsNullOrWhiteSpace(search);
+
+    private int PageCount => catalog is null ? 1 : Math.Max(1, (catalog.Total + catalog.PageSize - 1) / catalog.PageSize);
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private Task OnAuthorInput(ChangeEventArgs e)
+    {
+        author = e.Value?.ToString();
+        currentPage = 1;
+        return LoadAsync(TypingDelayMs);
+    }
+
+    private Task OnSearchInput(ChangeEventArgs e)
+    {
+        search = e.Value?.ToString();
+        currentPage = 1;
+        return LoadAsync(TypingDelayMs);
+    }
+
+    private Task OnSortChanged(ChangeEventArgs e)
+    {
+        sort = e.Value?.ToString() ?? BookSort.Default;
+        currentPage = 1;
+        return LoadAsync();
+    }
+
+    private Task GoToAsync(int number)
+    {
+        currentPage = number;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync(int delayMs = 0)
+    {
+        if (cts is not null)
+        {
+            if (inFlight)
+                cancelled++;
+
+            await cts.CancelAsync();
+            cts.Dispose();
+        }
+
+        cts = new CancellationTokenSource();
+        var token = cts.Token;
+        inFlight = true;
+
+        try
+        {
+            if (delayMs > 0)
+                await Task.Delay(delayMs, token);
+
+            var result = await Api.ListAsync(new BookQuery(author, search, sort, currentPage, PageSize), token);
+            if (result.Items.Count == 0 && result.Total > 0 && currentPage > 1)
+            {
+                currentPage = 1;
+                result = await Api.ListAsync(new BookQuery(author, search, sort, currentPage, PageSize), token);
+            }
+
+            catalog = result;
+            error = null;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (HttpRequestException ex)
+        {
+            error = BooksApiClient.Describe(ex);
+            catalog = null;
+        }
+
+        inFlight = false;
+    }
+
+    private async Task DeleteAsync(BookDto book)
+    {
+        deleting = true;
+        var result = await Api.DeleteAsync(book.Id);
+        deleting = false;
+        confirmId = null;
+        Saved = null;
+
+        notice = result.Ok ? $"Книгу «{book.Title}» видалено." : result.Message;
+        await LoadAsync();
+    }
+
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+}

@@ -1,0 +1,193 @@
+@page "/books/new"
+@page "/books/{Id}"
+@implements IDisposable
+@inject BooksApiClient Api
+@inject NavigationManager Navigation
+
+<PageTitle>@(IsNew ? "Нова книга" : "Редагування книги")</PageTitle>
+
+<h1>@(IsNew ? "Нова книга" : "Редагування книги")</h1>
+
+@if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+    <a href="books">До каталогу</a>
+}
+else if (notFound)
+{
+    <div class="alert alert-warning">Книгу з id «@Id» не знайдено. Можливо, її вже видалили.</div>
+    <a href="books">До каталогу</a>
+}
+else if (model is null || editContext is null)
+{
+    <p><em>Завантаження…</em></p>
+}
+else
+{
+    <EditForm EditContext="editContext" OnValidSubmit="SaveAsync" FormName="book" class="col-lg-6">
+        <DataAnnotationsValidator />
+
+        @if (serverMessage is not null)
+        {
+            <div class="alert alert-danger">
+                <div>@serverMessage</div>
+                @if (serverErrors is { Count: > 0 })
+                {
+                    <ul class="mb-0">
+                        @foreach (var (field, messages) in serverErrors)
+                        {
+                            <li>@Label(field): @string.Join(" ", messages)</li>
+                        }
+                    </ul>
+                }
+            </div>
+        }
+
+        <div class="mb-3">
+            <label class="form-label" for="isbn">ISBN</label>
+            <InputText id="isbn" class="form-control" @bind-Value="model.Isbn" />
+            <ValidationMessage For="() => model.Isbn" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="title">Назва</label>
+            <InputText id="title" class="form-control" @bind-Value="model.Title" />
+            <ValidationMessage For="() => model.Title" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label" for="author">Автор</label>
+            <InputText id="author" class="form-control" @bind-Value="model.Author" />
+            <ValidationMessage For="() => model.Author" />
+        </div>
+        <div class="row">
+            <div class="col mb-3">
+                <label class="form-label" for="year">Рік видання</label>
+                <InputNumber id="year" class="form-control" @bind-Value="model.Year" />
+                <ValidationMessage For="() => model.Year" />
+            </div>
+            <div class="col mb-3">
+                <label class="form-label" for="copies">Примірників</label>
+                <InputNumber id="copies" class="form-control" @bind-Value="model.Copies" />
+                <ValidationMessage For="() => model.Copies" />
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary me-2" disabled="@saving">@(saving ? "Збереження…" : "Зберегти")</button>
+        <a class="btn btn-outline-secondary" href="books">Скасувати</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public string? Id { get; set; }
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+
+    private BookFormModel? model;
+    private EditContext? editContext;
+    private ValidationMessageStore? serverValidation;
+    private string? serverMessage;
+    private IReadOnlyDictionary<string, string[]>? serverErrors;
+    private string? loadError;
+    private bool notFound;
+    private bool saving;
+    private CancellationTokenSource? cts;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+        cts = new CancellationTokenSource();
+        var token = cts.Token;
+
+        loadError = null;
+        notFound = false;
+        model = null;
+
+        if (IsNew)
+        {
+            Attach(new BookFormModel());
+            return;
+        }
+
+        try
+        {
+            var book = await Api.FindAsync(Id!, token);
+            if (book is null)
+                notFound = true;
+            else
+                Attach(BookFormModel.From(book));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (HttpRequestException ex)
+        {
+            loadError = BooksApiClient.Describe(ex);
+        }
+    }
+
+    private void Attach(BookFormModel form)
+    {
+        model = form;
+        editContext = new EditContext(form);
+        serverValidation = new ValidationMessageStore(editContext);
+        editContext.OnFieldChanged += (_, e) =>
+        {
+            serverValidation.Clear(e.FieldIdentifier);
+            editContext.NotifyValidationStateChanged();
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        if (model is null || editContext is null || serverValidation is null)
+            return;
+
+        saving = true;
+        serverMessage = null;
+        serverErrors = null;
+        serverValidation.Clear();
+
+        var request = model.ToRequest();
+        var result = IsNew
+            ? await Api.CreateAsync(request, cts?.Token ?? default)
+            : await Api.UpdateAsync(Id!, request, cts?.Token ?? default);
+
+        saving = false;
+
+        if (result.Ok)
+        {
+            Navigation.NavigateTo($"books?saved={Uri.EscapeDataString(request.Title)}");
+            return;
+        }
+
+        serverMessage = result.Message;
+        serverErrors = result.Errors;
+
+        foreach (var (field, messages) in result.Errors ?? new Dictionary<string, string[]>())
+        {
+            var property = typeof(BookFormModel).GetProperty(field, System.Reflection.BindingFlags.IgnoreCase
+                | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance);
+            if (property is not null)
+                serverValidation.Add(new FieldIdentifier(model, property.Name), messages);
+        }
+
+        editContext.NotifyValidationStateChanged();
+    }
+
+    private static string Label(string field) => field.ToLowerInvariant() switch
+    {
+        "isbn" => "ISBN",
+        "title" => "Назва",
+        "author" => "Автор",
+        "year" => "Рік видання",
+        "copies" => "Примірників",
+        _ => field
+    };
+
+    public void Dispose()
+    {
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+}

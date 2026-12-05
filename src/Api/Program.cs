@@ -9,6 +9,7 @@ using FluentValidation;
 using Infrastructure;
 using Infrastructure.Persistence;
 using Infrastructure.Seeding;
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -28,6 +29,15 @@ builder.Services.AddScoped<IAsyncCatalogStore, EfAsyncCatalogStore>();
 builder.Services.AddScoped<AsyncCatalogService>();
 builder.Services.AddValidatorsFromAssemblyContaining<SaveBookRequestValidator>();
 
+var webOrigin = builder.Configuration["Cors:WebOrigin"] ?? "http://localhost:5090";
+builder.Services.AddCors(o => o.AddPolicy("web", p => p.WithOrigins(webOrigin).AllowAnyHeader().AllowAnyMethod()));
+builder.Services.AddHttpLogging(o =>
+{
+    o.LoggingFields = HttpLoggingFields.RequestMethod | HttpLoggingFields.RequestPath | HttpLoggingFields.RequestQuery
+        | HttpLoggingFields.ResponseStatusCode | HttpLoggingFields.Duration;
+    o.CombineLogs = true;
+});
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -43,8 +53,10 @@ if (app.Environment.IsDevelopment())
     }
 }
 
+app.UseHttpLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseCors("web");
 
 if (app.Environment.IsDevelopment())
 {
