@@ -4,6 +4,7 @@ using Core.Domain;
 
 namespace Core.Services;
 
+[Obsolete("Замінено AsyncCatalogService у lab11. Лишається для тестів бізнес-правил без бази даних.")]
 public sealed class CatalogService(ICatalogStore store)
 {
     private readonly ICatalogStore _store = store ?? throw new ArgumentNullException(nameof(store));

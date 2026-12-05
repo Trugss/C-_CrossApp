@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure;
 
+[Obsolete("Синхронна версія lab11. Api використовує EfAsyncCatalogStore. Лишається для тестів міграцій і каскадного видалення.")]
 public sealed class EfCatalogStore(AppDbContext db) : ICatalogStore
 {
     public IReadOnlyList<Book> List() =>

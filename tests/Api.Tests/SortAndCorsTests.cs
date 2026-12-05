@@ -12,7 +12,7 @@ public sealed class SortAndCorsTests(ApiFactory factory) : IClassFixture<ApiFact
     [Fact]
     public async Task List_SortsByYearDescending()
     {
-        var page = await _client.GetFromJsonAsync<PagedResponse<BookDto>>("/api/books?sort=-year&pageSize=100");
+        var page = await _client.GetFromJsonAsync<PagedResponse<BookDto>>("/api/v1/books?sort=-year&pageSize=100");
 
         var years = page!.Items.Select(b => b.Year).ToList();
         Assert.Equal(years.OrderByDescending(y => y), years);
@@ -22,7 +22,7 @@ public sealed class SortAndCorsTests(ApiFactory factory) : IClassFixture<ApiFact
     [Fact]
     public async Task List_SortsByTitle_AndSearchesOnServer()
     {
-        var page = await _client.GetFromJsonAsync<PagedResponse<BookDto>>("/api/books?sort=title&search=clean");
+        var page = await _client.GetFromJsonAsync<PagedResponse<BookDto>>("/api/v1/books?sort=title&search=clean");
 
         Assert.Equal(["Clean Architecture", "Clean Code"], page!.Items.Select(b => b.Title));
     }
@@ -30,7 +30,7 @@ public sealed class SortAndCorsTests(ApiFactory factory) : IClassFixture<ApiFact
     [Fact]
     public async Task List_UnknownSort_Returns400()
     {
-        var response = await _client.GetAsync("/api/books?sort=price");
+        var response = await _client.GetAsync("/api/v1/books?sort=price");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
@@ -42,7 +42,7 @@ public sealed class SortAndCorsTests(ApiFactory factory) : IClassFixture<ApiFact
     {
         async Task<string?> Preflight(string origin)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Options, "/api/books");
+            using var request = new HttpRequestMessage(HttpMethod.Options, "/api/v1/books");
             request.Headers.Add("Origin", origin);
             request.Headers.Add("Access-Control-Request-Method", "POST");
             var response = await _client.SendAsync(request);

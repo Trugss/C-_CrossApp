@@ -2,6 +2,8 @@ using System.Reflection;
 using Core.Configuration;
 using Microsoft.Extensions.Configuration;
 
+namespace Cli;
+
 public static class AppConfiguration
 {
     public const string Prefix = "CROSSAPP_";

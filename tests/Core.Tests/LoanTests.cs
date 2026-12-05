@@ -59,7 +59,7 @@ public class LoanTests
             .ToList();
         var copy = TestData.Copy("C-6");
 
-        Assert.Throws<DomainException>(() => new LoanService().IssueBook("L-6", copy, "R-1", existing, Day));
+        Assert.Throws<DomainException>(() => LoanService.IssueBook("L-6", copy, "R-1", existing, Day));
 
         Assert.False(copy.IsIssued);
     }

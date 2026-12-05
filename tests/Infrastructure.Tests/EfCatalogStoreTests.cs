@@ -1,6 +1,5 @@
 using Core;
 using Core.Domain;
-using Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Tests;

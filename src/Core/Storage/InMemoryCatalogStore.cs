@@ -3,6 +3,7 @@ using Core.Domain;
 
 namespace Core.Storage;
 
+[Obsolete("Сховище lab10 у пам'яті. Замінено EfAsyncCatalogStore у lab11, лишається як тестовий дубль.")]
 public sealed class InMemoryCatalogStore : ICatalogStore
 {
     private readonly Dictionary<string, Book> _items = new(StringComparer.OrdinalIgnoreCase);

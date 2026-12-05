@@ -4,6 +4,8 @@ using Core.Dto;
 using Core.Reports;
 using Core.Services;
 
+namespace Cli;
+
 public static class ReportCommands
 {
     public const string Usage =
@@ -22,7 +24,7 @@ public static class ReportCommands
         {
             if (OptionsWithValue.Contains(args[i]))
                 i++;
-            else if (!args[i].StartsWith("--"))
+            else if (!args[i].StartsWith("--", StringComparison.Ordinal))
                 return args[i];
         }
 

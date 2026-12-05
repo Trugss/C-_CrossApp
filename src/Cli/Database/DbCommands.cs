@@ -4,6 +4,8 @@ using Infrastructure.Import;
 using Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
+namespace Cli;
+
 public static class DbCommands
 {
     public static readonly string[] Commands = ["db-import", "db-info"];

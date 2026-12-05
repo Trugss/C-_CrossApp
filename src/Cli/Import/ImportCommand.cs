@@ -4,6 +4,8 @@ using Core.Events;
 using Core.Services;
 using Core.Storage;
 
+namespace Cli;
+
 public static class ImportCommand
 {
     public static async Task RunAsync(LendingService service, string[] args)

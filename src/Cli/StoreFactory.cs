@@ -2,6 +2,8 @@ using Core;
 using Core.Abstractions;
 using Core.Storage;
 
+namespace Cli;
+
 public static class StoreFactory
 {
     public static IBookStore Create(string[] args, string dataPath)

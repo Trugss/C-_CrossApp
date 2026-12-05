@@ -17,7 +17,7 @@ public sealed class BooksApiClientTests
     {
         var url = BooksApiClient.ListUrl(new BookQuery(" франко ", null, "-year", 2, 5));
 
-        Assert.Equal("api/books?page=2&pageSize=5&sort=-year&author=%D1%84%D1%80%D0%B0%D0%BD%D0%BA%D0%BE", url);
+        Assert.Equal("api/v1/books?page=2&pageSize=5&sort=-year&author=%D1%84%D1%80%D0%B0%D0%BD%D0%BA%D0%BE", url);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class BooksApiClientTests
         Assert.False(result.Ok);
         Assert.Contains("уже є в каталозі", result.Message);
         Assert.Equal(HttpMethod.Put, handler.Requests.Single().Method);
-        Assert.Equal("/api/books/b1", handler.Requests.Single().RequestUri!.AbsolutePath);
+        Assert.Equal("/api/v1/books/b1", handler.Requests.Single().RequestUri!.AbsolutePath);
     }
 
     [Fact]

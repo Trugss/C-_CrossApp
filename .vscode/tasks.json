@@ -462,7 +462,7 @@
     {
       "label": "ЛР10: curl POST",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; $j = 'Content-Type: application/json'; curl.exe -s -i -X POST $u -H $j --data-binary '@data/api/book-new.json'; ''",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/v1/books'; $j = 'Content-Type: application/json'; curl.exe -s -i -X POST $u -H $j --data-binary '@data/api/book-new.json'; ''",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -474,7 +474,7 @@
     {
       "label": "ЛР10: curl 400",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; $j = 'Content-Type: application/json'; curl.exe -s -i -X POST $u -H $j --data-binary '@data/api/book-invalid.json'; ''",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/v1/books'; $j = 'Content-Type: application/json'; curl.exe -s -i -X POST $u -H $j --data-binary '@data/api/book-invalid.json'; ''",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -486,7 +486,7 @@
     {
       "label": "ЛР10: CRUD цикл",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; $j = 'Content-Type: application/json'; 'POST'; $c = curl.exe -s -X POST $u -H $j --data-binary '@data/api/book-crud.json'; $c; $id = ($c | ConvertFrom-Json).id; ''; ('GET ' + $u + '/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' $u/$id; ('PUT ' + $u + '/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X PUT $u/$id -H $j --data-binary '@data/api/book-update.json'; ('PUT ' + $u + '/' + $id + ', порожня назва'); curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X PUT $u/$id -H $j --data-binary '@data/api/book-empty-title.json'; ('DELETE ' + $u + '/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X DELETE $u/$id; ('GET ' + $u + '/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' $u/$id",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/v1/books'; $j = 'Content-Type: application/json'; 'POST'; $c = curl.exe -s -X POST $u -H $j --data-binary '@data/api/book-crud.json'; $c; $id = ($c | ConvertFrom-Json).id; ''; ('GET ' + $u + '/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' $u/$id; ('PUT ' + $u + '/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X PUT $u/$id -H $j --data-binary '@data/api/book-update.json'; ('PUT ' + $u + '/' + $id + ', порожня назва'); curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X PUT $u/$id -H $j --data-binary '@data/api/book-empty-title.json'; ('DELETE ' + $u + '/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X DELETE $u/$id; ('GET ' + $u + '/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n\\n' $u/$id",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -498,7 +498,7 @@
     {
       "label": "ЛР10: 400 на тілі",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; $j = 'Content-Type: application/json'; 'POST з порожнім тілом'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $u -H $j; 'POST з copies = abc'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $u -H $j --data-binary '@data/api/book-bad-type.json'; 'POST без Content-Type'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $u --data-binary '@data/api/book-new.json'",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/v1/books'; $j = 'Content-Type: application/json'; 'POST з порожнім тілом'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $u -H $j; 'POST з copies = abc'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $u -H $j --data-binary '@data/api/book-bad-type.json'; 'POST без Content-Type'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $u --data-binary '@data/api/book-new.json'",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -510,7 +510,7 @@
     {
       "label": "ЛР10: 409 і 500",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; $j = 'Content-Type: application/json'; 'POST з ISBN, який уже є'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $u -H $j --data-binary '@data/api/book-duplicate.json'; 'POST /dev/fail'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST 'http://localhost:5080/dev/fail'",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/v1/books'; $j = 'Content-Type: application/json'; 'POST з ISBN, який уже є'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $u -H $j --data-binary '@data/api/book-duplicate.json'; 'POST /dev/fail'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST 'http://localhost:5080/dev/fail'",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -522,7 +522,7 @@
     {
       "label": "ЛР10: пошук і пагінація",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; $j = 'Content-Type: application/json'; 'GET ?author=martin'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?author=martin'); 'GET ?search=ліс'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?search=%D0%BB%D1%96%D1%81'); 'GET ?page=2&pageSize=3'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?page=2&pageSize=3'); 'GET ?page=0&pageSize=500'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?page=0&pageSize=500')",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/v1/books'; $j = 'Content-Type: application/json'; 'GET ?author=martin'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?author=martin'); 'GET ?search=ліс'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?search=%D0%BB%D1%96%D1%81'); 'GET ?page=2&pageSize=3'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?page=2&pageSize=3'); 'GET ?page=0&pageSize=500'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?page=0&pageSize=500')",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -534,7 +534,7 @@
     {
       "label": "ЛР10: Production",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; $j = 'Content-Type: application/json'; 'GET /scalar/v1'; curl.exe -s -o NUL -w '-> %{http_code}\\n' 'http://localhost:5080/scalar/v1'; 'GET /openapi/v1.json'; curl.exe -s -o NUL -w '-> %{http_code}\\n' 'http://localhost:5080/openapi/v1.json'; 'GET /api/books/a1b2c3d4'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' \"$u/a1b2c3d4\"",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/v1/books'; $j = 'Content-Type: application/json'; 'GET /scalar/v1'; curl.exe -s -o NUL -w '-> %{http_code}\\n' 'http://localhost:5080/scalar/v1'; 'GET /openapi/v1.json'; curl.exe -s -o NUL -w '-> %{http_code}\\n' 'http://localhost:5080/openapi/v1.json'; 'GET /api/v1/books/a1b2c3d4'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' \"$u/a1b2c3d4\"",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -594,7 +594,7 @@
     {
       "label": "ЛР11: збереження між запусками",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080'; $j = 'Content-Type: application/json'; dotnet build src/Api -v q -nologo | Out-Null; $exe = (Resolve-Path 'src/Api/bin/Debug/net10.0/Api.exe').Path; $env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:ASPNETCORE_URLS = $u; $p = Start-Process $exe -WorkingDirectory 'src/Api' -PassThru -WindowStyle Hidden; while (-not (curl.exe -s ($u + '/health'))) { Start-Sleep -Milliseconds 300 }; ('1) Api запущено, PID ' + $p.Id); 'POST /api/books'; $c = curl.exe -s -X POST ($u + '/api/books') -H $j --data-binary '@data/api/book-lab11.json'; $c; $id = ($c | ConvertFrom-Json).id; 'POST з тим самим ISBN'; curl.exe -s -w '\\n-> %{http_code}\\n' -X POST ($u + '/api/books') -H $j --data-binary '@data/api/book-lab11.json'; Stop-Process -Id $p.Id; $p.WaitForExit(); '2) Api зупинено'; $p = Start-Process $exe -WorkingDirectory 'src/Api' -PassThru -WindowStyle Hidden; while (-not (curl.exe -s ($u + '/health'))) { Start-Sleep -Milliseconds 300 }; ('3) Api запущено знову, PID ' + $p.Id); ('GET /api/books/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '/api/books/' + $id); ('GET /api/books?author=франко'); curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '/api/books?author=%D1%84%D1%80%D0%B0%D0%BD%D0%BA%D0%BE'); Stop-Process -Id $p.Id",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080'; $j = 'Content-Type: application/json'; dotnet build src/Api -v q -nologo | Out-Null; $exe = (Resolve-Path 'src/Api/bin/Debug/net10.0/Api.exe').Path; $env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:ASPNETCORE_URLS = $u; $p = Start-Process $exe -WorkingDirectory 'src/Api' -PassThru -WindowStyle Hidden; while (-not (curl.exe -s ($u + '/health'))) { Start-Sleep -Milliseconds 300 }; ('1) Api запущено, PID ' + $p.Id); 'POST /api/v1/books'; $c = curl.exe -s -X POST ($u + '/api/v1/books') -H $j --data-binary '@data/api/book-lab11.json'; $c; $id = ($c | ConvertFrom-Json).id; 'POST з тим самим ISBN'; curl.exe -s -w '\\n-> %{http_code}\\n' -X POST ($u + '/api/v1/books') -H $j --data-binary '@data/api/book-lab11.json'; Stop-Process -Id $p.Id; $p.WaitForExit(); '2) Api зупинено'; $p = Start-Process $exe -WorkingDirectory 'src/Api' -PassThru -WindowStyle Hidden; while (-not (curl.exe -s ($u + '/health'))) { Start-Sleep -Milliseconds 300 }; ('3) Api запущено знову, PID ' + $p.Id); ('GET /api/v1/books/' + $id); curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '/api/v1/books/' + $id); ('GET /api/v1/books?author=франко'); curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '/api/v1/books?author=%D1%84%D1%80%D0%B0%D0%BD%D0%BA%D0%BE'); Stop-Process -Id $p.Id",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -737,7 +737,7 @@
     {
       "label": "ЛР12: контракт і CORS",
       "type": "shell",
-      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/books'; 'GET ?sort=-year&pageSize=3'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?sort=-year&pageSize=3'); 'GET ?sort=price'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?sort=price'); 'OPTIONS з Origin http://localhost:5090'; curl.exe -s -i -X OPTIONS $u -H 'Origin: http://localhost:5090' -H 'Access-Control-Request-Method: POST' | Select-String 'HTTP/|Access-Control'; ''; 'OPTIONS з Origin http://evil.example'; curl.exe -s -i -X OPTIONS $u -H 'Origin: http://evil.example' -H 'Access-Control-Request-Method: POST' | Select-String 'HTTP/|Access-Control'",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080/api/v1/books'; 'GET ?sort=-year&pageSize=3'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?sort=-year&pageSize=3'); 'GET ?sort=price'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' ($u + '?sort=price'); 'OPTIONS з Origin http://localhost:5090'; curl.exe -s -i -X OPTIONS $u -H 'Origin: http://localhost:5090' -H 'Access-Control-Request-Method: POST' | Select-String 'HTTP/|Access-Control'; ''; 'OPTIONS з Origin http://evil.example'; curl.exe -s -i -X OPTIONS $u -H 'Origin: http://evil.example' -H 'Access-Control-Request-Method: POST' | Select-String 'HTTP/|Access-Control'",
       "problemMatcher": [],
       "presentation": {
         "panel": "shared",
@@ -784,6 +784,78 @@
     },
     {
       "label": "ЛР12: dotnet test",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; dotnet test",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР13: Core без EF і ASP.NET",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'dotnet list src/Core/Core.csproj package'; dotnet list src/Core/Core.csproj package; 'dotnet list src/Core/Core.csproj reference'; dotnet list src/Core/Core.csproj reference; 'dotnet list src/Infrastructure/Infrastructure.csproj reference'; dotnet list src/Infrastructure/Infrastructure.csproj reference; 'dotnet list src/Api/Api.csproj reference'; dotnet list src/Api/Api.csproj reference",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР13: .editorconfig і Directory.Build.props",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; Get-Content .editorconfig | Select-Object -First 27; ''; Get-Content Directory.Build.props",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР13: dotnet format і build -warnaserror",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; 'dotnet format --verify-no-changes'; dotnet format --verify-no-changes; ('код повернення ' + $LASTEXITCODE); ''; 'dotnet build -warnaserror'; dotnet build -warnaserror -nologo | Select-String 'Warn|Error|Elapsed'",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР13: 400 і 404 ProblemDetails",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080'; $j = 'Content-Type: application/json'; dotnet build src/Api -v q -nologo | Out-Null; $exe = (Resolve-Path 'src/Api/bin/Debug/net10.0/Api.exe').Path; $env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:ASPNETCORE_URLS = $u; $p = Start-Process $exe -WorkingDirectory 'src/Api' -PassThru -WindowStyle Hidden; while (-not (curl.exe -s ($u + '/health'))) { Start-Sleep -Milliseconds 300 }; $b = $u + '/api/v1/books'; 'POST /api/v1/books з невалідним тілом'; curl.exe -s -i -X POST $b -H $j --data-binary '@data/api/book-invalid.json' | Select-String -NotMatch '^(Date|Server|Transfer)'; ''; ''; 'GET /api/v1/books/ffffffff'; curl.exe -s -i ($b + '/ffffffff') | Select-String -NotMatch '^(Date|Server|Transfer)'; ''; ''; 'GET /api/books (старий маршрут без версії)'; curl.exe -s -w '\\n-> %{http_code}\\n' ($u + '/api/books'); Stop-Process -Id $p.Id",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР13: 409 і camelCase",
+      "type": "shell",
+      "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; $u = 'http://localhost:5080'; $j = 'Content-Type: application/json'; dotnet build src/Api -v q -nologo | Out-Null; $exe = (Resolve-Path 'src/Api/bin/Debug/net10.0/Api.exe').Path; $env:ASPNETCORE_ENVIRONMENT = 'Development'; $env:ASPNETCORE_URLS = $u; $p = Start-Process $exe -WorkingDirectory 'src/Api' -PassThru -WindowStyle Hidden; while (-not (curl.exe -s ($u + '/health'))) { Start-Sleep -Milliseconds 300 }; $b = $u + '/api/v1/books'; 'POST з ISBN, який уже є'; curl.exe -s -w '\\n-> %{http_code}\\n\\n' -X POST $b -H $j --data-binary '@data/api/book-duplicate.json'; 'GET /api/v1/books?pageSize=1'; curl.exe -s -w '\\n-> %{http_code}\\n' ($b + '?pageSize=1'); Stop-Process -Id $p.Id",
+      "problemMatcher": [],
+      "presentation": {
+        "panel": "shared",
+        "clear": true,
+        "showReuseMessage": false,
+        "echo": true
+      }
+    },
+    {
+      "label": "ЛР13: dotnet test",
       "type": "shell",
       "command": "[Console]::OutputEncoding = [Text.Encoding]::UTF8; dotnet test",
       "problemMatcher": [],

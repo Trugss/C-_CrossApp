@@ -5,15 +5,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Api.Tests;
 
-public sealed class ApiFactory : WebApplicationFactory<Program>
+public class ApiFactory : WebApplicationFactory<Program>
 {
     public string DatabaseFile { get; init; } = Path.Combine(Path.GetTempPath(), $"crossapp-api-{Guid.NewGuid():N}.db");
 
     public bool KeepDatabase { get; init; }
 
+    protected virtual string EnvironmentName => "Development";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(EnvironmentName);
         builder.UseSetting("ConnectionStrings:AppDb", $"Data Source={DatabaseFile}");
         builder.UseSetting("Database:Seed", "true");
         builder.ConfigureLogging(l => l.ClearProviders());
@@ -32,4 +34,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         if (disposing && !KeepDatabase)
             DeleteDatabase();
     }
+}
+
+public sealed class ProductionApiFactory : ApiFactory
+{
+    protected override string EnvironmentName => "Production";
 }

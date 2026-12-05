@@ -1,5 +1,7 @@
 using Core.Configuration;
 
+namespace Cli;
+
 public sealed class ConsoleLog(AppLogLevel minimum)
 {
     public AppLogLevel Minimum { get; } = minimum;

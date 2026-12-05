@@ -1,6 +1,8 @@
 using Core.Abstractions;
 using Core.Events;
 
+namespace Cli;
+
 public sealed class FileSink : INotificationSink
 {
     public FileSink(string path)

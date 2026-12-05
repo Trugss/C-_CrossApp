@@ -8,9 +8,9 @@ public static class BookCsvImporter
 {
     private const char Separator = ';';
 
-    public static ImportResult<BookDto> Load(string path, Action<string>? onSkipped = null)
+    public static ImportResult<CsvBookRow> Load(string path, Action<string>? onSkipped = null)
     {
-        var items = new List<BookDto>();
+        var items = new List<CsvBookRow>();
         var errors = new List<string>();
 
         string[] lines = File.ReadAllLines(path, Encoding.UTF8);
@@ -39,7 +39,7 @@ public static class BookCsvImporter
             }
         }
 
-        return new ImportResult<BookDto>(items, errors);
+        return new ImportResult<CsvBookRow>(items, errors);
     }
 
     private static ParseOutcome ParseLine(string line)
@@ -56,16 +56,16 @@ public static class BookCsvImporter
                 new ParseFailed($"рік видання '{yearStr}' некоректний (очікується від 1450 до {DateTime.Now.Year})"),
 
             [var id, var isbn, var title, var yearStr] =>
-                new ParseOk(new BookDto(id, isbn, title, int.Parse(yearStr, CultureInfo.InvariantCulture))),
+                new ParseOk(new CsvBookRow(id, isbn, title, int.Parse(yearStr, CultureInfo.InvariantCulture))),
 
             [var id, var isbn, var title, var yearStr, var author] =>
-                new ParseOk(new BookDto(id, isbn, title, int.Parse(yearStr, CultureInfo.InvariantCulture), string.IsNullOrWhiteSpace(author) ? null : author)),
+                new ParseOk(new CsvBookRow(id, isbn, title, int.Parse(yearStr, CultureInfo.InvariantCulture), string.IsNullOrWhiteSpace(author) ? null : author)),
 
             _ => new ParseFailed($"занадто багато колонок: {parts.Length}")
         };
     }
 
     private abstract record ParseOutcome;
-    private sealed record ParseOk(BookDto Value) : ParseOutcome;
+    private sealed record ParseOk(CsvBookRow Value) : ParseOutcome;
     private sealed record ParseFailed(string Reason) : ParseOutcome;
 }

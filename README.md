@@ -9,61 +9,46 @@
 **Структура Solution**
 ```text
 CrossApp/
+├── .editorconfig            стиль коду і рівні правил аналізаторів (ЛР13)
+├── .gitattributes           LF у репозиторії для всіх текстових файлів
+├── Directory.Build.props    спільні налаштування всіх csproj (ЛР13)
 ├── CrossApp.sln
 ├── README.md
-├── data/
-│   ├── sample.csv
-│   ├── sample.json
-│   └── mixed.csv
+├── data/                    файли для Cli і приклади тіл запитів до Api
+├── docs/                    зображення для README
 ├── src/
-│   ├── Core/
-│   │   ├── Abstractions/
-│   │   │   ├── IBookStore.cs
-│   │   │   └── INotificationSink.cs
-│   │   ├── Events/
-│   │   │   ├── LibraryChangeKind.cs
-│   │   │   └── LibraryChangedEventArgs.cs
-│   │   ├── Services/
-│   │   │   └── LendingService.cs
-│   │   ├── Storage/
-│   │   │   ├── InMemoryBookStore.cs
-│   │   │   ├── FileBookStore.cs
-│   │   │   └── CachingBookStore.cs
-|   |   ├── Domain/
-|   |   |   ├── BookCopy.cs
-|   |   |   ├── DomainBatchConverter.cs
-|   |   |   ├── Loan.cs
-|   |   |   ├── LoanService.cs
-|   |   |   └── LoanStatus.cs
-│   │   ├── Dto/
-|   |   |   ├── BookCopyDto.cs
-│   │   │   ├── BookDto.cs
-│   │   │   ├── ReaderDto.cs
-│   │   │   ├── ImportResult.cs
-|   |   |   ├── LoanDto.cs
-│   │   │   └── LibraryBatchResult.cs
-│   │   ├── Import/
-│   │   │   ├── BookCsvImporter.cs
-│   │   │   ├── BookJsonImporter.cs
-│   │   │   └── MixedCsvImporter.cs
-│   │   ├── SampleData.cs
-│   │   └── EnvironmentInfo.cs
-│   └── Cli/
-│       ├── Notifications/
-│       │   ├── ChangeFormatter.cs
-│       │   ├── ConsoleSink.cs
-│       │   └── FileSink.cs
-│       ├── StoreFactory.cs
-│       └── Program.cs
-└── publish/   
+│   ├── Core/                домен, інтерфейси сховищ, доменні винятки, сервіси
+│   ├── Infrastructure/      EF Core: AppDbContext, міграції, EfAsyncCatalogStore
+│   ├── Contracts/           DTO HTTP-контракту (BookDto, SaveBookRequest, PagedResponse)
+│   ├── Api/                 Minimal API, валідація, мапінг, ProblemDetails, DI
+│   ├── Cli/                 консольний клієнт
+│   └── Web/                 Blazor-клієнт
+└── tests/
+    ├── Core.Tests/
+    ├── Infrastructure.Tests/
+    ├── Api.Tests/
+    └── Web.Tests/
 ```
+
+## Архітектура
+
+```text
+Core            не посилається на жоден наш проєкт і жоден пакет NuGet
+Infrastructure  -> Core (+ EF Core Sqlite)
+Contracts       не посилається ні на що
+Api             -> Core, Infrastructure, Contracts (склеює інтерфейси з реалізаціями в DI)
+Cli             -> Core, Infrastructure (команда db-import пише в ту саму БД)
+Web             -> Contracts, з Api спілкується лише через HTTP
+Core.Tests      -> Core;  Infrastructure.Tests -> Infrastructure
+Api.Tests       -> Api;   Web.Tests -> Web
+```
+
+Залежності спрямовані всередину, до `Core`. `Core` оголошує абстракції (`IAsyncCatalogStore`, `IBookStore`, `ICatalogExporter`, `INotificationSink`), а реалізації лежать зовні: `Infrastructure/EfAsyncCatalogStore`, `Cli/Notifications/FileSink`. Хто з ким працює, вирішує composition root: `src/Api/Program.cs` (`AddScoped<IAsyncCatalogStore, EfAsyncCatalogStore>()`) і `src/Cli/Program.cs`. Бізнес-правила живуть у `Core`: інваріанти книги в `Core/Domain/Book.Create`, правило «примірник не видається, якщо вже на руках» у `Core/Domain/BookCopy.Issue`, ліміт активних видач у `Core/Domain/LoanService.IssueBook`. Api лише перекладає `DomainException` у 409, а порушений інваріант (`ArgumentException` з `Core`) у 400. Перевірка: `dotnet list src/Core/Core.csproj package` і `dotnet list src/Core/Core.csproj reference` нічого не показують, а `tests/Core.Tests/ArchitectureTests` падає, якщо `Core` почне посилатися на EF Core, ASP.NET Core або на зовнішні проєкти.
 
 ## Запуск
 ```
 dotnet build  
 dotnet run --project src/Cli  
-dotnet run --project src/Cli -- "data/sample.json"  
-dotnet run --project src/Cli -- "data/mixed.csv"  
 dotnet run --project src/Cli -- "data/missing.csv"  
 ```
 **ЛР5: вибір сховища**
@@ -353,7 +338,7 @@ Windows: `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`, Linux �
 
 ## Minimal API: CRUD над Core, валідація, OpenAPI (ЛР10)
 
-Поряд із `src/Cli` з'явилась друга точка входу `src/Api` (ASP.NET Core Minimal API, `net10.0`). Обидві використовують той самий `Core`, а `Core` не має жодного посилання на ASP.NET. Варіант домену: бібліотека, ресурс `/api/books` з полями `isbn, title, author, year, copies`.
+Поряд із `src/Cli` з'явилась друга точка входу `src/Api` (ASP.NET Core Minimal API, `net10.0`). Обидві використовують той самий `Core`, а `Core` не має жодного посилання на ASP.NET. Варіант домену: бібліотека, ресурс `/api/v1/books` з полями `isbn, title, author, year, copies`.
 
 **Що додано.**
 
@@ -361,7 +346,7 @@ Windows: `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`, Linux �
 * `Core/Abstractions/ICatalogStore` і `Core/Storage/InMemoryCatalogStore` (потокобезпечне, `lock`, унікальний ISBN, порушення дає `DomainException`).
 * `Core/Services/CatalogService` (`Find` з фільтром за автором, пошуком і пагінацією, `Create`, `Replace`, `Delete`).
 * `Api/Contracts`: `BookDto` (вихідний), `SaveBookRequest` (вхідний), `PagedResponse<T>`, `BookListQuery`, мапінг `BookMapping.ToDto()`.
-* `Api/Endpoints/BookEndpoints`: п'ять маршрутів через `MapGroup("/api/books")` і `TypedResults`.
+* `Api/Endpoints/BookEndpoints`: п'ять маршрутів через `MapGroup("/api/v1/books")` і `TypedResults`.
 * `Api/Validation`: валідатори FluentValidation і `ValidationFilter<T>` через `AddEndpointFilter`.
 * `Api/Errors`: `DomainExceptionHandler` (409) і `BadRequestExceptionHandler` (400 на нерозібране тіло).
 * `Api/Api.http`, `Api/Properties/launchSettings.json`, `data/api/*.json` з тілами запитів, `tests/Api.Tests`.
@@ -383,11 +368,11 @@ $env:ASPNETCORE_ENVIRONMENT = "Production"; dotnet run --project src/Api --no-la
 
 | Метод | Шлях | Тіло | Коди відповідей |
 |---|---|---|---|
-| GET | `/api/books?author=&search=&page=1&pageSize=20` | немає | 200 `{ items, total, page, pageSize }`, 400 |
-| GET | `/api/books/{id}` | немає | 200 `BookDto`, 404 |
-| POST | `/api/books` | `SaveBookRequest` | 201 `BookDto` + `Location`, 400, 409, 415 |
-| PUT | `/api/books/{id}` | `SaveBookRequest` | 200 `BookDto`, 400, 404, 409 |
-| DELETE | `/api/books/{id}` | немає | 204, 404 |
+| GET | `/api/v1/books?author=&search=&page=1&pageSize=20` | немає | 200 `{ items, total, page, pageSize }`, 400 |
+| GET | `/api/v1/books/{id}` | немає | 200 `BookDto`, 404 |
+| POST | `/api/v1/books` | `SaveBookRequest` | 201 `BookDto` + `Location`, 400, 409, 415 |
+| PUT | `/api/v1/books/{id}` | `SaveBookRequest` | 200 `BookDto`, 400, 404, 409 |
+| DELETE | `/api/v1/books/{id}` | немає | 204, 404 |
 | GET | `/health` | немає | 200 `{ status: "ok" }` |
 
 Помилки повертаються як `application/problem+json` (RFC 9457). 400 від валідації містить словник `errors` з полями. Невідомий виняток дає 500 без тексту винятку і stack trace.
@@ -395,27 +380,27 @@ $env:ASPNETCORE_ENVIRONMENT = "Production"; dotnet run --project src/Api --no-la
 **curl.** bash:
 
 ```bash
-curl -i -X POST http://localhost:5080/api/books -H "Content-Type: application/json" \
+curl -i -X POST http://localhost:5080/api/v1/books -H "Content-Type: application/json" \
   -d '{"isbn":"978-966-03-9999-1","title":"Земля","author":"Ольга Кобилянська","year":2021,"copies":3}'
-curl -i http://localhost:5080/api/books/<id>
-curl -i -X PUT http://localhost:5080/api/books/<id> -H "Content-Type: application/json" --data-binary @data/api/book-update.json
-curl -i -X DELETE http://localhost:5080/api/books/<id>
-curl -i "http://localhost:5080/api/books?author=martin&page=1&pageSize=1"
-curl -i -X POST http://localhost:5080/api/books -H "Content-Type: application/json" -d '{"isbn":"","title":"X","author":"","year":3000,"copies":-1}'
+curl -i http://localhost:5080/api/v1/books/<id>
+curl -i -X PUT http://localhost:5080/api/v1/books/<id> -H "Content-Type: application/json" --data-binary @data/api/book-update.json
+curl -i -X DELETE http://localhost:5080/api/v1/books/<id>
+curl -i "http://localhost:5080/api/v1/books?author=martin&page=1&pageSize=1"
+curl -i -X POST http://localhost:5080/api/v1/books -H "Content-Type: application/json" -d '{"isbn":"","title":"X","author":"","year":3000,"copies":-1}'
 ```
 
 PowerShell (`curl.exe`, бо `curl` у Windows PowerShell 5.1 це `Invoke-WebRequest`):
 
 ```powershell
-curl.exe -i -X POST http://localhost:5080/api/books -H 'Content-Type: application/json' --data-binary '@data/api/book-new.json'
-curl.exe -i -X POST http://localhost:5080/api/books -H 'Content-Type: application/json' --data-binary '@data/api/book-invalid.json'
+curl.exe -i -X POST http://localhost:5080/api/v1/books -H 'Content-Type: application/json' --data-binary '@data/api/book-new.json'
+curl.exe -i -X POST http://localhost:5080/api/v1/books -H 'Content-Type: application/json' --data-binary '@data/api/book-invalid.json'
 ```
 
 Очікувано:
 
 ```
 HTTP/1.1 201 Created
-Location: /api/books/937f7d82
+Location: /api/v1/books/937f7d82
 {"id":"937f7d82","isbn":"978-966-03-9999-1","title":"Земля","author":"Ольга Кобилянська","year":2021,"copies":3}
 
 HTTP/1.1 400 Bad Request
@@ -432,7 +417,7 @@ Content-Type: application/problem+json
 
 ## EF Core + SQLite: міграції, зв'язок 1:N (ЛР11)
 
-Сховище каталогу `/api/books` перенесено з пам'яті в SQLite. Маршрути, `BookDto` і формат JSON не змінились, змінились лише реєстрація в DI і новий проєкт `src/Infrastructure`. Сервер БД ставити не треба: SQLite це один файл, рушій приходить пакетом `Microsoft.EntityFrameworkCore.Sqlite`.
+Сховище каталогу `/api/v1/books` перенесено з пам'яті в SQLite. Маршрути, `BookDto` і формат JSON не змінились, змінились лише реєстрація в DI і новий проєкт `src/Infrastructure`. Сервер БД ставити не треба: SQLite це один файл, рушій приходить пакетом `Microsoft.EntityFrameworkCore.Sqlite`.
 
 **Напрямок залежностей.**
 
@@ -489,7 +474,7 @@ dotnet ef migrations script --project src/Infrastructure --startup-project src/A
 
 **Перегляд БД.** DB Browser for SQLite, розширення VS Code «SQLite Viewer», `sqlite3 src/Api/data/app.db ".tables"` або без сторонніх програм: `dotnet run --project src/Cli -- db-info` (таблиці, застосовані міграції, кількість рядків і список книг з кількістю виданих примірників).
 
-**Збереження між запусками.** POST через Scalar або `curl.exe`, Ctrl+C, повторний `dotnet run --project src/Api`, `GET /api/books/{id}` повертає той самий запис. Повторний POST з тим самим ISBN дає 409 (перевірка перед вставкою, а `DbUpdateException` з `UNIQUE constraint failed` перетворюється на `DomainException`), а не 500.
+**Збереження між запусками.** POST через Scalar або `curl.exe`, Ctrl+C, повторний `dotnet run --project src/Api`, `GET /api/v1/books/{id}` повертає той самий запис. Повторний POST з тим самим ISBN дає 409 (перевірка перед вставкою, а `DbUpdateException` з `UNIQUE constraint failed` перетворюється на `DomainException`), а не 500.
 
 **Чому міграції, а не `EnsureCreated`.** `EnsureCreated` створює схему один раз і не вміє її змінювати: після зміни моделі базу довелося б видаляти разом з даними. Міграції зберігають кожну зміну схеми як клас з `Up` і `Down` у git, `__EFMigrationsHistory` показує, які з них уже застосовані, тому будь-яка копія бази оновлюється до потрібної версії командою `database update` без втрати даних, а SQL можна переглянути заздалегідь (`migrations script`).
 
@@ -497,7 +482,7 @@ dotnet ef migrations script --project src/Infrastructure --startup-project src/A
 
 ## Blazor-клієнт до власного Api (ЛР12)
 
-`src/Web` це другий клієнт того самого Api (перший `src/Cli`). Web бачить лише базову адресу Api, маршрути `/api/books` і JSON. Посилань на `Core` і `Infrastructure` у Web немає, рядка підключення теж, бізнес-правила виконує лише Api.
+`src/Web` це другий клієнт того самого Api (перший `src/Cli`). Web бачить лише базову адресу Api, маршрути `/api/v1/books` і JSON. Посилань на `Core` і `Infrastructure` у Web немає, рядка підключення теж, бізнес-правила виконує лише Api.
 
 **Режим Blazor.** Створено шаблоном `dotnet new blazor -n Web -o src/Web -f net10.0 --interactivity Server --all-interactive`, режим Interactive Server задано глобально: `<Routes @rendermode="InteractiveServer" />` і `<HeadOutlet @rendermode="InteractiveServer" />` у `Components/App.razor`. C#-код компонентів виконується на сервері Web (процес на порту 5090), браузер отримує лише HTML і різницю DOM через SignalR (`_blazor`), а події кліків і введення йдуть назад тим самим з'єднанням. `HttpClient` до Api викликається з сервера Web, тобто це запит сервер-сервер, і браузерний CORS до нього не застосовується.
 
@@ -512,7 +497,7 @@ dotnet ef migrations script --project src/Infrastructure --startup-project src/A
 * `src/Web/Models`: `BookFormModel` з DataAnnotations для форми, `BookQuery`, `ApiResult`, `ProblemResponse`.
 * `Components/Pages/Books.razor` (`/books`): таблиця, «Завантаження…», «Записів ще немає.», фільтр за автором, пошук, сортування, сторінки, редагування і видалення з підтвердженням.
 * `Components/Pages/BookEdit.razor` (`/books/new` створення POST, `/books/{id}` редагування PUT): `EditForm`, `DataAnnotationsValidator`, помилки 400 від сервера біля полів і загальним списком, 409 окремим повідомленням, 404 для неіснуючого id.
-* Api: параметр `sort` у `GET /api/books` (валідація FluentValidation), CORS, журнал запитів `UseHttpLogging` (метод, шлях, код, час).
+* Api: параметр `sort` у `GET /api/v1/books` (валідація FluentValidation), CORS, журнал запитів `UseHttpLogging` (метод, шлях, код, час).
 * `tests/Web.Tests` (клієнт Api на заглушці `HttpMessageHandler`), `tests/Api.Tests/SortAndCorsTests`.
 
 **Запуск (два термінали).**
@@ -522,7 +507,7 @@ dotnet run --project src/Api --urls http://localhost:5080
 dotnet run --project src/Web --urls http://localhost:5090
 ```
 
-Спочатку Api, потім Web, далі відкрити `http://localhost:5090/books`. Перевірка контракту до UI: `curl.exe -s http://localhost:5080/api/books`. У VS Code: задача `ЛР12: запуск api і web` запускає обидва процеси поруч у двох терміналах.
+Спочатку Api, потім Web, далі відкрити `http://localhost:5090/books`. Перевірка контракту до UI: `curl.exe -s http://localhost:5080/api/v1/books`. У VS Code: задача `ЛР12: запуск api і web` запускає обидва процеси поруч у двох терміналах.
 
 **Ключі конфігурації.**
 
@@ -538,14 +523,70 @@ dotnet run --project src/Web --urls http://localhost:5090
 
 | Сторінка | Маршрут UI | Виклик Api | Код відповіді |
 |---|---|---|---|
-| Каталог | `/books` | `GET /api/books?page=1&pageSize=5&sort=author&author=&search=` | 200, 400 |
-| Нова книга | `/books/new` | `POST /api/books` | 201, 400, 409 |
-| Редагування | `/books/{id}` | `GET /api/books/{id}`, потім `PUT /api/books/{id}` | 200, 404, 400, 409 |
-| Видалення | `/books` | `DELETE /api/books/{id}` | 204, 404 |
+| Каталог | `/books` | `GET /api/v1/books?page=1&pageSize=5&sort=author&author=&search=` | 200, 400 |
+| Нова книга | `/books/new` | `POST /api/v1/books` | 201, 400, 409 |
+| Редагування | `/books/{id}` | `GET /api/v1/books/{id}`, потім `PUT /api/v1/books/{id}` | 200, 404, 400, 409 |
+| Видалення | `/books` | `DELETE /api/v1/books/{id}` | 204, 404 |
 
 **Обробка збоїв.** Api зупинено: «Api недоступний. Перевірте, чи запущено src/Api.» і кнопка «Повторити». Неіснуючий id: «Книгу з id ... не знайдено». 400: «Дані не пройшли перевірку.» і перелік полів, повідомлення також під відповідними полями форми. 409: текст бізнес-правила з `detail`. Клієнтська валідація (обов'язкові поля, довжини, діапазони) лише для зручності, остаточні правила (формат ISBN, рік не пізніше поточного, унікальний ISBN) перевіряє Api.
 
 ![Список книг](docs/lab12-books.png)
+
+## Рефакторинг за шарами, ProblemDetails, .editorconfig (ЛР13)
+
+Нової функціональності немає, змінено структуру, контракт помилок і стиль коду. Схема шарів у розділі «Архітектура» вище.
+
+**Шари.** `Core` без пакетів і без посилань на проєкти (`dotnet list src/Core/Core.csproj package` → «No packages were found»). EF Core (`AppDbContext`, міграції, `EfAsyncCatalogStore`) уже з ЛР11 лежить у `src/Infrastructure`, Api лише реєструє його в DI. Команди міграцій:
+
+```
+dotnet ef migrations add <Name> --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+```
+
+**Контракт Api.**
+
+* Маршрути версіоновані: `/api/v1/books` (`MapGroup("/api/v1/books")`). Старий шлях `/api/books` більше не обслуговується і дає 404 у форматі ProblemDetails.
+* JSON явно в camelCase: `ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase)`.
+* Усі помилки в одному форматі `application/problem+json` (RFC 9457): `AddProblemDetails` з `CustomizeProblemDetails` (додає `instance` і `traceId`), `UseExceptionHandler`, `UseStatusCodePages`.
+* 400: `TypedResults.ValidationProblem(errors, title: "Дані не пройшли перевірку.")` з полем `errors`; битий JSON обробляє `BadRequestExceptionHandler`.
+* 404: `TypedResults.Problem(statusCode: 404, title: "Книгу не знайдено.", detail: $"Id {id}")` у GET, PUT і DELETE.
+* `DomainExceptionHandler`: `DomainException` → 409, `ArgumentException`, кинутий кодом `Core` (порушений інваріант `Book.Create`), → 400 `ValidationProblemDetails`. Інші винятки → 500 без тексту винятку і stack trace в обох середовищах.
+* Web читає ті самі поля: `errors` для 400, `detail` для 409, `title` для 404 (`BooksApiClient`).
+
+Приклад 400 (`POST /api/v1/books` з `data/api/book-invalid.json`):
+
+```json
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Дані не пройшли перевірку.","status":400,"instance":"/api/v1/books","errors":{"Isbn":["ISBN обов'язковий."],"Author":["Автор обов'язковий, до 100 символів."],"Year":["Рік видання має бути від 1450 до 2026."],"Copies":["Кількість примірників має бути від 1 до 1000."]},"traceId":"00-..."}
+```
+
+Приклад 404 (`GET /api/v1/books/ffffffff`):
+
+```json
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Книгу не знайдено.","status":404,"detail":"Id ffffffff","instance":"/api/v1/books/ffffffff","traceId":"00-..."}
+```
+
+**Стиль коду.** `.editorconfig` у корені (UTF-8, LF, 4 пробіли, 2 для json/csproj, фігурна дужка з нового рядка, file-scoped namespace, `System` першими, `IDE0005` і `CA1001` як warning). `.gitattributes` з `* text=auto eol=lf`, тому і на Windows файли в робочій копії мають LF і `dotnet format` не бачить різниці. `Directory.Build.props` задає всім проєктам `LangVersion`, `Nullable`, `ImplicitUsings`, `EnableNETAnalyzers`, `AnalysisLevel=latest-recommended`, `EnforceCodeStyleInBuild` і `TreatWarningsAsErrors`.
+
+```
+dotnet format --verify-no-changes     # код 0
+dotnet build -warnaserror             # 0 Warning(s), 0 Error(s)
+dotnet test                           # 109 тестів
+```
+
+**Що змінив аналізатор.** Типи Cli отримали `namespace Cli;` (CA1050), логування в Api через `[LoggerMessage]` у `Api/Logging/ApiLog` (CA1848, CA1873), `StartsWith("--", StringComparison.Ordinal)` (CA1310), `LoanService` став статичним (CA1822), прибрано зайві `using` (IDE0005). У тестах вимкнено лише CA1707 (підкреслення в іменах тестів), а в `Core.Tests` і `Infrastructure.Tests` CS0618, бо вони свідомо перевіряють застарілі типи.
+
+**Видалено і позначено.**
+
+| Тип | Було | Що зроблено | Чому безпечно |
+|---|---|---|---|
+| `MixedCsvImporter`, `LibraryBatchResult`, `data/mixed.csv` | Core/Import, ЛР3 | видалено | ніхто не викликав |
+| `BookJsonImporter`, `data/sample.json` | Core/Import, ЛР3 | видалено | замінено `JsonCatalogImporter` (System.Text.Json) |
+| `DomainBatchConverter` | Core/Domain, ЛР4 | видалено | ніхто не викликав |
+| `EnvironmentInfo` | Core, ЛР1 | видалено | ніхто не викликав |
+| `Core.Dto.BookDto` | Core/Dto | перейменовано в `Core.Import.CsvBookRow` | дубль імені з `Contracts.BookDto`, використовується лише CSV-імпортом |
+| `ICatalogStore`, `CatalogService`, `InMemoryCatalogStore`, `EfCatalogStore` | Core, Infrastructure, ЛР10-11 | `[Obsolete]` з причиною | Api використовує `IAsyncCatalogStore`, тести лишились |
+
+**Технічний борг.** `IBookStore` з реалізаціями ЛР5 і `IAsyncCatalogStore` описують два різні сховища (примірники для Cli і книги для Api), їх варто звести до одного. Cli досі містить демонстраційні сценарії ЛР5-6 у `Program.cs`. Видачі (`Loan`) не мають ендпоінтів Api.
 
 <details>
 <summary><b>Додаткові завдання</b></summary>
@@ -565,8 +606,8 @@ dotnet publish src/Cli -c Release -r win-x64 --self-contained true -p:PublishTri
 **Multi-Targeting та умовна компіляці**: Виконано  
 **Крос-компіляція під RID іншої ОС**: Виконано (В таблиці додано порівняння)
 **Лабораторна робота 3**  
-JSON-імпортер (BookJsonImporter): Виконано  
-Різнорідні рядки (MixedCsvImporter): Виконано  
+JSON-імпортер (BookJsonImporter): Виконано. У ЛР13 видалено, його замінив `JsonCatalogImporter` на System.Text.Json (ЛР8).  
+Різнорідні рядки (MixedCsvImporter): Виконано. У ЛР13 видалено разом з `LibraryBatchResult` і `data/mixed.csv`, ніхто його не викликав.  
 Статистика в один рядок: Виконано  
 **Лабораторна робота 4**  
 Пакетна валідація з тижня 3: Виконано  
@@ -609,7 +650,7 @@ Stopwatch на 100 000 записів: Виконано (`ReportBenchmark.Run`, 
 Формат експорту через `Storage:Format`: Виконано. Інтерфейс `Core/Abstractions/ICatalogExporter`, реалізації `JsonCatalogExporter` і `CsvCatalogExporter`, вибір у `CatalogExporters.Create(format)`. Для csv файл має те саме ім'я з розширенням `.csv` (`export --format=csv`).  
 Тест `FileBookStore` у `Path.GetTempPath`: Виконано. `FileBookStoreTests` створює `TempDirectory` (власний каталог у `Path.GetTempPath()`), додає примірник, відкриває новий екземпляр store і перевіряє, що `List` повертає той самий примірник; каталог видаляється у `Dispose`. Разом з тестами конфігурації і експортерів тестів стало 50.  
 **Лабораторна робота 10**  
-Пагінація `GET /api/books?page=1&pageSize=20&search=...`: Виконано. Відповідь `{ items, total, page, pageSize }`, `search` шукає в назві, авторі й ISBN, `author` фільтрує за автором. `page < 1` або `pageSize` поза 1..100 дає 400 з полями `Page` і `PageSize`.  
+Пагінація `GET /api/v1/books?page=1&pageSize=20&search=...`: Виконано. Відповідь `{ items, total, page, pageSize }`, `search` шукає в назві, авторі й ISBN, `author` фільтрує за автором. `page < 1` або `pageSize` поза 1..100 дає 400 з полями `Page` і `PageSize`.  
 FluentValidation через `AddEndpointFilter`: Виконано. `SaveBookRequestValidator` і `BookListQueryValidator` реєструються `AddValidatorsFromAssemblyContaining`, `ValidationFilter<T>` викликає валідатор до обробника і повертає `TypedResults.ValidationProblem(result.ToDictionary())`. Метод-розширення `.Validate<T>()` також додає 400 в OpenAPI.  
 `DomainException` → 409 окремим обробником: Виконано. `DomainExceptionHandler : IExceptionHandler` (`AddExceptionHandler`) повертає ProblemDetails зі статусом 409 і повідомленням бізнес-правила, наприклад POST з ISBN, який уже є в каталозі. Решта винятків іде у стандартний обробник і дає 500 без деталей.  
 Інтеграційні тести на `WebApplicationFactory<Program>`: Виконано. `tests/Api.Tests/BookApiTests`: POST дає 201, GET за `Location` дає 200 з тим самим DTO; повний цикл CRUD з 404 після DELETE; 400 з полями; 400 на порожнє тіло, `"copies":"abc"` і битий JSON; 409; 500 без слова Exception; фільтр і пагінація; OpenAPI описує всі 5 маршрутів. Разом тестів 71 (Core.Tests 58, Api.Tests 13).  
@@ -623,8 +664,13 @@ FluentValidation через `AddEndpointFilter`: Виконано. `SaveBookRequ
 
 **Лабораторна робота 12**  
 Видалення з підтвердженням і оновленням списку без повного перезавантаження: Виконано. Кнопка «Видалити» в рядку замінюється питанням «Видалити «назва»?» з кнопками «Так» і «Ні». Після `DELETE` (204) компонент повторно запитує поточну сторінку через `BooksApiClient` і показує «Книгу «...» видалено.», сторінка браузера не перезавантажується (InteractiveServer оновлює лише змінений DOM).  
-Пошук і сортування на боці Api: Виконано. `GET /api/books?author=&search=&sort=&page=&pageSize=`, допустимі `sort`: `author`, `-author`, `title`, `-title`, `year`, `-year`, `copies`, `-copies` (`Contracts.BookSort`), невідоме значення дає 400 з полем `Sort`. Сортування і фільтрацію виконує `AsyncCatalogService.FindAsync`, UI лише передає параметри в query string. Тести `SortAndCorsTests`.  
+Пошук і сортування на боці Api: Виконано. `GET /api/v1/books?author=&search=&sort=&page=&pageSize=`, допустимі `sort`: `author`, `-author`, `title`, `-title`, `year`, `-year`, `copies`, `-copies` (`Contracts.BookSort`), невідоме значення дає 400 з полем `Sort`. Сортування і фільтрацію виконує `AsyncCatalogService.FindAsync`, UI лише передає параметри в query string. Тести `SortAndCorsTests`.  
 Спільний проєкт `src/Contracts`: Виконано. `BookDto`, `SaveBookRequest`, `PagedResponse<T>`, `BookSort` використовують і Api, і Web. Плюси: одна структура JSON для сервера і клієнта, розбіжність імен полів знаходить компілятор, ключі сортування не дублюються. Мінуси: Api і Web зв'язані версією збірки, зміна контракту вимагає одночасного оновлення обох, у спільний проєкт легко затягнути щось зайве (DataAnnotations UI або доменні типи), а сторонній клієнт іншою мовою все одно мусить покладатися на OpenAPI. Тому в Contracts лише прості record-и без залежностей, а модель форми з атрибутами (`BookFormModel`) лишилась у Web.  
 Скасування запиту через `CancellationTokenSource`: Виконано. `Books.razor` перед кожним новим запитом (введення в полі автора або пошуку з затримкою 300 мс, зміна сортування, сторінки) скасовує попередній `CancellationTokenSource`, тому застаріла відповідь не перезапише нову; лічильник «Скасовано застарілих запитів до Api» показує це на сторінці. `BookEdit.razor` скасовує завантаження книги при зміні `Id`, обидві сторінки реалізують `IDisposable` і скасовують запит при швидкому переході на іншу сторінку. Тест `CancelledToken_StopsRequest`. Тестів разом 98 (Core.Tests 58, Infrastructure.Tests 12, Api.Tests 19, Web.Tests 9).  
+
+**Лабораторна робота 13**  
+`Directory.Build.props` у корені: Виконано. Спільні `LangVersion=latest`, `Nullable`, `ImplicitUsings`, `EnableNETAnalyzers`, `AnalysisLevel=latest-recommended`, `EnforceCodeStyleInBuild`, `GenerateDocumentationFile` (потрібен, щоб IDE0005 перевірявся під час збірки) і `TreatWarningsAsErrors`. З усіх csproj прибрано повтори `Nullable` і `ImplicitUsings`.  
+Тест-вартовий архітектури: Виконано. `tests/Core.Tests/ArchitectureTests` рефлексією перевіряє, що збірка `Core` не посилається на `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore*`, `Microsoft.Data.Sqlite`, `Infrastructure`, `Api`, `Web`, `Cli`, що публічні члени типів Core не використовують типи з цих просторів імен, і що в `Core.csproj` немає `PackageReference` і `ProjectReference`. Якщо додати в Core пакет EF, тест падає.  
+Версіонування маршрутів: Виконано. Усі маршрути книг під `/api/v1/books`, Web бере шлях з `BooksApiClient.Route`. Політика: контракт v1 заморожений, у ньому можна лише додавати необов'язкові поля у відповідь. Перейменування або видалення поля, зміна типу, нове обов'язкове поле в запиті чи інший формат помилок йдуть у `/api/v2/...` окремою групою `MapGroup("/api/v2/books")` з власними DTO, а v1 працює паралельно до переходу всіх клієнтів (Web, Cli, сторонніх) і потім видаляється з оголошенням у README. Тести `ProblemDetailsTests`. Тестів разом 109 (Core.Tests 61, Infrastructure.Tests 12, Api.Tests 27, Web.Tests 9).  
 
 </details>

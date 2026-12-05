@@ -2,6 +2,8 @@ using System.Runtime.CompilerServices;
 using Core.Abstractions;
 using Core.Domain;
 
+namespace Cli;
+
 public sealed class SlowCatalogImporter(ICatalogImporter inner, TimeSpan delayPerRecord) : ICatalogImporter
 {
     private readonly ICatalogImporter _inner = inner ?? throw new ArgumentNullException(nameof(inner));

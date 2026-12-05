@@ -1,6 +1,8 @@
 using Core.Configuration;
 using Microsoft.Extensions.Configuration;
 
+namespace Cli;
+
 public sealed class AppSettings(IConfigurationRoot root, AppOptions options, string environmentName, string baseDirectory)
 {
     public IConfigurationRoot Root { get; } = root;

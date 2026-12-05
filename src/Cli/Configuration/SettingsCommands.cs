@@ -2,6 +2,8 @@ using Core;
 using Core.Services;
 using Core.Storage;
 
+namespace Cli;
+
 public static class SettingsCommands
 {
     public static readonly string[] Commands = ["config", "export", "load"];
@@ -100,7 +102,7 @@ public static class SettingsCommands
         (count % 10, count % 100) switch
         {
             (1, not 11) => "запис",
-            (>= 2 and <= 4, < 12 or > 14) => "записи",
+            ( >= 2 and <= 4, < 12 or > 14) => "записи",
             _ => "записів"
         };
 }

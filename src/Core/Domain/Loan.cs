@@ -73,11 +73,11 @@ public sealed class Loan
         Status = (Status, newStatus) switch
         {
             (LoanStatus.Active, LoanStatus.Returned) => LoanStatus.Returned,
-            (LoanStatus.Active, LoanStatus.Overdue)  => LoanStatus.Overdue,
-            (LoanStatus.Active, LoanStatus.Lost)     => LoanStatus.Lost,
+            (LoanStatus.Active, LoanStatus.Overdue) => LoanStatus.Overdue,
+            (LoanStatus.Active, LoanStatus.Lost) => LoanStatus.Lost,
 
             (LoanStatus.Overdue, LoanStatus.Returned) => LoanStatus.Returned,
-            (LoanStatus.Overdue, LoanStatus.Lost)     => LoanStatus.Lost,
+            (LoanStatus.Overdue, LoanStatus.Lost) => LoanStatus.Lost,
 
             (var current, var target) when current == target =>
                 throw new DomainException($"Видача '{Id}' уже має статус {current}"),
@@ -120,4 +120,4 @@ public sealed class Loan
 
     public override string ToString() =>
         $"[Видача {Id}] Примірник: {BookCopyId} -> Читач: {ReaderId} | Видано: {IssuedOn:yyyy-MM-dd} | Термін: {DueOn:yyyy-MM-dd} | Статус: {Status}{(ReturnedOn.HasValue ? $" (Повернено {ReturnedOn:yyyy-MM-dd})" : "")}";
-}
+}

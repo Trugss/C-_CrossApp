@@ -53,4 +53,4 @@ public sealed class BookCopy
 
     public override string ToString() =>
         $"[Примірник {Id}] ISBN: {Isbn}{(Title.Length > 0 ? $", «{Title}»" : "")}, Стан: {(IsIssued ? "Виданий" : "У наявності")}";
-}
+}

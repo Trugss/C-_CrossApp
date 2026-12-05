@@ -1,16 +1,14 @@
-using Core.Domain;
-
 namespace Core.Domain;
 
-public sealed class LoanService
+public static class LoanService
 {
     public const int MaxActiveLoansPerReader = 5;
 
-    public Loan IssueBook(
-        string loanId, 
-        BookCopy copy, 
-        string readerId, 
-        IReadOnlyList<Loan> existingLoans, 
+    public static Loan IssueBook(
+        string loanId,
+        BookCopy copy,
+        string readerId,
+        IReadOnlyList<Loan> existingLoans,
         DateTime issuedOn)
     {
         ArgumentNullException.ThrowIfNull(copy, nameof(copy));
@@ -26,4 +24,4 @@ public sealed class LoanService
 
         return Loan.Open(loanId, copy, readerId, issuedOn);
     }
-}
+}

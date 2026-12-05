@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using Contracts;
 using Web.Models;
 
@@ -7,6 +6,7 @@ namespace Web.Services;
 
 public sealed class BooksApiClient(HttpClient http)
 {
+    public const string Route = "api/v1/books";
     public const string Unavailable = "Api недоступний. Перевірте, чи запущено src/Api.";
     public const string ValidationFailed = "Дані не пройшли перевірку.";
 
@@ -16,7 +16,7 @@ public sealed class BooksApiClient(HttpClient http)
 
     public async Task<BookDto?> FindAsync(string id, CancellationToken ct = default)
     {
-        using var response = await http.GetAsync($"api/books/{Uri.EscapeDataString(id)}", ct);
+        using var response = await http.GetAsync($"{Route}/{Uri.EscapeDataString(id)}", ct);
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
 
@@ -25,13 +25,13 @@ public sealed class BooksApiClient(HttpClient http)
     }
 
     public Task<ApiResult> CreateAsync(SaveBookRequest request, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Post, "api/books", request, ct);
+        SendAsync(HttpMethod.Post, Route, request, ct);
 
     public Task<ApiResult> UpdateAsync(string id, SaveBookRequest request, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Put, $"api/books/{Uri.EscapeDataString(id)}", request, ct);
+        SendAsync(HttpMethod.Put, $"{Route}/{Uri.EscapeDataString(id)}", request, ct);
 
     public Task<ApiResult> DeleteAsync(string id, CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Delete, $"api/books/{Uri.EscapeDataString(id)}", null, ct);
+        SendAsync(HttpMethod.Delete, $"{Route}/{Uri.EscapeDataString(id)}", null, ct);
 
     public static string ListUrl(BookQuery query)
     {
@@ -48,7 +48,7 @@ public sealed class BooksApiClient(HttpClient http)
         if (!string.IsNullOrWhiteSpace(query.Search))
             parts.Add($"search={Uri.EscapeDataString(query.Search.Trim())}");
 
-        return "api/books?" + string.Join('&', parts);
+        return Route + "?" + string.Join('&', parts);
     }
 
     public static string Describe(HttpRequestException ex) =>
@@ -69,7 +69,7 @@ public sealed class BooksApiClient(HttpClient http)
             var problem = await ReadProblemAsync(response, ct);
             return response.StatusCode switch
             {
-                HttpStatusCode.NotFound => new ApiResult(false, "Запис не знайдено, можливо, його вже видалили."),
+                HttpStatusCode.NotFound => new ApiResult(false, problem?.Title ?? "Запис не знайдено, можливо, його вже видалили."),
                 HttpStatusCode.BadRequest => new ApiResult(false, problem?.Errors is { Count: > 0 } ? ValidationFailed : problem?.Detail ?? ValidationFailed,
                     problem?.Errors),
                 HttpStatusCode.Conflict => new ApiResult(false, problem?.Detail ?? "Конфлікт з бізнес-правилом."),

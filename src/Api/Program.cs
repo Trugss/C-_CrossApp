@@ -1,6 +1,8 @@
 using System.Text.Encodings.Web;
+using System.Text.Json;
 using Api.Endpoints;
 using Api.Errors;
+using Api.Logging;
 using Api.Validation;
 using Core;
 using Core.Abstractions;
@@ -16,10 +18,18 @@ using Scalar.AspNetCore;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(o => o.CustomizeProblemDetails = ctx =>
+{
+    ctx.ProblemDetails.Instance ??= ctx.HttpContext.Request.Path;
+    ctx.ProblemDetails.Extensions.TryAdd("traceId", ctx.HttpContext.TraceIdentifier);
+});
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping);
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    o.SerializerOptions.Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
+});
 
 var connectionString = DatabasePath.Resolve(
     builder.Configuration.GetConnectionString("AppDb"), builder.Environment.ContentRootPath);
@@ -49,7 +59,8 @@ if (app.Environment.IsDevelopment())
     if (app.Configuration.GetValue<bool>("Database:Seed"))
     {
         var seeded = CatalogSeeder.SeedIfEmpty(db, SampleData.Catalog());
-        app.Logger.LogInformation("База {Path}: seeder додав {Count} книг", DatabasePath.FileOf(connectionString), seeded);
+        var databaseFile = DatabasePath.FileOf(connectionString);
+        app.Logger.Seeded(databaseFile, seeded);
     }
 }
 

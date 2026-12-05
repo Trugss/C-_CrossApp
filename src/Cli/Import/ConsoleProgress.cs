@@ -1,3 +1,5 @@
+namespace Cli;
+
 public sealed class ConsoleProgress : IProgress<int>
 {
     private bool _started;
