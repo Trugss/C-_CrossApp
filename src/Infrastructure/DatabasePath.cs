@@ -10,12 +10,14 @@ public static class DatabasePath
     {
         var builder = new SqliteConnectionStringBuilder(connectionString ?? DefaultConnectionString);
 
-        if (builder.DataSource != ":memory:" && !Path.IsPathRooted(builder.DataSource))
-        {
-            var full = Path.GetFullPath(Path.Combine(baseDirectory, builder.DataSource));
-            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-            builder.DataSource = full;
-        }
+        if (builder.DataSource == ":memory:")
+            return builder.ConnectionString;
+
+        var full = Path.GetFullPath(Path.IsPathRooted(builder.DataSource)
+            ? builder.DataSource
+            : Path.Combine(baseDirectory, builder.DataSource));
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        builder.DataSource = full;
 
         return builder.ConnectionString;
     }

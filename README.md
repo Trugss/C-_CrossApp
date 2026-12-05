@@ -11,6 +11,7 @@
 CrossApp/
 ├── .editorconfig            стиль коду і рівні правил аналізаторів (ЛР13)
 ├── .gitattributes           LF у репозиторії для всіх текстових файлів
+├── .dockerignore, Dockerfile, docker-compose.yml, .env.example   контейнеризація (ЛР14)
 ├── Directory.Build.props    спільні налаштування всіх csproj (ЛР13)
 ├── CrossApp.sln
 ├── README.md
@@ -22,7 +23,7 @@ CrossApp/
 │   ├── Contracts/           DTO HTTP-контракту (BookDto, SaveBookRequest, PagedResponse)
 │   ├── Api/                 Minimal API, валідація, мапінг, ProblemDetails, DI
 │   ├── Cli/                 консольний клієнт
-│   └── Web/                 Blazor-клієнт
+│   └── Web/                 Blazor-клієнт (+ Dockerfile для compose)
 └── tests/
     ├── Core.Tests/
     ├── Infrastructure.Tests/
@@ -588,6 +589,38 @@ dotnet test                           # 109 тестів
 
 **Технічний борг.** `IBookStore` з реалізаціями ЛР5 і `IAsyncCatalogStore` описують два різні сховища (примірники для Cli і книги для Api), їх варто звести до одного. Cli досі містить демонстраційні сценарії ЛР5-6 у `Program.cs`. Видачі (`Loan`) не мають ендпоінтів Api.
 
+## Запуск у Docker (ЛР14)
+
+Потрібен Docker Desktop (або Podman з Compose). Усе запускається з кореня репозиторію однією командою:
+
+```
+copy .env.example .env        # необов'язково: порти і назва файлу БД (Linux/macOS: cp)
+docker compose up --build     # з -d у фоні
+```
+
+| Команда | Що робить |
+|---|---|
+| `docker compose up --build -d` | збирає образи `crossapp-api:lab14`, `crossapp-web:lab14` і запускає обидва сервіси |
+| `docker compose ps` | стан: `api` running (healthy), `web` running |
+| `docker compose logs -f api` | логи Api: застосовані міграції, seeder, `Now listening on: http://0.0.0.0:8080` |
+| `docker compose restart api` | перезапуск контейнера, дані лишаються |
+| `docker compose down` | зупинка і видалення контейнерів, файл `./data/app.db` лишається |
+| `docker compose down -v` | те саме плюс видалення томів (у нас bind mount `./data`, його `-v` не чіпає, але анонімний том `VOLUME /app/data` видаляється) |
+
+**Адреси з хоста.** Api: `http://localhost:8080/health`, `http://localhost:8080/api/v1/books`, Scalar `http://localhost:8080/scalar/v1` (увімкнено змінною `OpenApi__Enabled=true`). Web: `http://localhost:5090/books`. Порт зайнятий: змінити ліву частину `ports` через `.env` (`API_PORT=8081`) або прямо в compose (`"8081:8080"`), код і образ не змінюються.
+
+**Dockerfile (корінь, multi-stage).** Етап `build` на `mcr.microsoft.com/dotnet/sdk:10.0`: спочатку копіюються лише `Directory.Build.props`, `.editorconfig` і чотири `csproj` (Core, Contracts, Infrastructure, Api), `dotnet restore`, потім `COPY src/ src/` і `dotnet publish -c Release`. Зміна `.cs` не скидає кеш шару restore. Етап `final` на `mcr.microsoft.com/dotnet/aspnet:10.0`: лише результат publish, без SDK, компілятора і вихідного коду. `ASPNETCORE_URLS=http://+:8080`, `ASPNETCORE_ENVIRONMENT=Production`, рядок підключення за замовчуванням `Data Source=/app/data/app.db`, `EXPOSE 8080`, `HEALTHCHECK` через bash `/dev/tcp` (у образі aspnet немає curl і wget). Web має власний `src/Web/Dockerfile` з тим самим контекстом `.`.
+
+**docker-compose.yml.** Сервіс `api`: `ports "${API_PORT:-8080}:8080"`, змінні `ConnectionStrings__AppDb=Data Source=/app/data/${DB_FILE:-app.db}` (подвійне підкреслення = `ConnectionStrings:AppDb`), `Database__Migrate`, `Database__Seed`, `OpenApi__Enabled`, `Cors__WebOrigin`, том `./data:/app/data`, `restart: unless-stopped`. Сервіс `web`: `"${WEB_PORT:-5090}:8080"`, `Api__BaseUrl=http://api:8080` (усередині мережі compose хост Api це ім'я сервісу, а не localhost), `depends_on: api: condition: service_healthy`. Паролів і секретів немає, файл `.env` у `.gitignore`, у git лише `.env.example`.
+
+**.dockerignore.** `bin/`, `obj/`, `.git/`, `.vs/`, `.vscode/`, `tests/`, `data/`, `*.db*`, `.env`, `Dockerfile`, `docker-compose.yml`: у build context не потрапляють Windows-артефакти і локальна БД.
+
+**Міграції.** Спосіб «а»: Api при старті виконує `Database.Migrate()` (ключ `Database:Migrate`, за замовчуванням `true`) і пише в лог, скільки міграцій застосовано. EF-інструменти в образі не потрібні. `DatabasePath.Resolve` створює каталог і для абсолютного шляху, тому `unable to open database file` не буде навіть без тому.
+
+**Health.** `AddHealthChecks().AddDbContextCheck<AppDbContext>("database")` і `MapHealthChecks("/health")`: `{"status":"Healthy","checks":{"database":"Healthy"},...}`. Запити до `/health` не пишуться в журнал `UseHttpLogging`, щоб healthcheck кожні 10 с не засмічував логи.
+
+**Інша ОС.** У Dockerfile і compose немає Windows-шляхів і зворотних слешів, шляхи в `COPY` з правильним регістром, `.gitattributes` тримає LF. Збирання не залежить від локального NuGet-кешу: `docker builder prune -f`, потім `docker compose build --no-cache`.
+
 <details>
 <summary><b>Додаткові завдання</b></summary>
 
@@ -672,5 +705,20 @@ FluentValidation через `AddEndpointFilter`: Виконано. `SaveBookRequ
 `Directory.Build.props` у корені: Виконано. Спільні `LangVersion=latest`, `Nullable`, `ImplicitUsings`, `EnableNETAnalyzers`, `AnalysisLevel=latest-recommended`, `EnforceCodeStyleInBuild`, `GenerateDocumentationFile` (потрібен, щоб IDE0005 перевірявся під час збірки) і `TreatWarningsAsErrors`. З усіх csproj прибрано повтори `Nullable` і `ImplicitUsings`.  
 Тест-вартовий архітектури: Виконано. `tests/Core.Tests/ArchitectureTests` рефлексією перевіряє, що збірка `Core` не посилається на `Microsoft.EntityFrameworkCore*`, `Microsoft.AspNetCore*`, `Microsoft.Data.Sqlite`, `Infrastructure`, `Api`, `Web`, `Cli`, що публічні члени типів Core не використовують типи з цих просторів імен, і що в `Core.csproj` немає `PackageReference` і `ProjectReference`. Якщо додати в Core пакет EF, тест падає.  
 Версіонування маршрутів: Виконано. Усі маршрути книг під `/api/v1/books`, Web бере шлях з `BooksApiClient.Route`. Політика: контракт v1 заморожений, у ньому можна лише додавати необов'язкові поля у відповідь. Перейменування або видалення поля, зміна типу, нове обов'язкове поле в запиті чи інший формат помилок йдуть у `/api/v2/...` окремою групою `MapGroup("/api/v2/books")` з власними DTO, а v1 працює паралельно до переходу всіх клієнтів (Web, Cli, сторонніх) і потім видаляється з оголошенням у README. Тести `ProblemDetailsTests`. Тестів разом 109 (Core.Tests 61, Infrastructure.Tests 12, Api.Tests 27, Web.Tests 9).  
+
+**Лабораторна робота 14**  
+Другий сервіс `web` у compose: Виконано. `src/Web/Dockerfile`, сервіс `web` чекає `service_healthy` від `api` і звертається до нього за `http://api:8080`. Уся система (Api + SQLite у томі + Blazor) запускається однією командою `docker compose up --build`, UI на `http://localhost:5090/books`.  
+Багатоплатформна збірка: Виконано. `docker buildx build --platform linux/amd64,linux/arm64 -t crossapp-api:multi .` Етап build має `FROM --platform=$BUILDPLATFORM` і `dotnet publish -a $TARGETARCH`, тобто компіляція завжди йде на рідній архітектурі машини без емуляції QEMU, а для arm64 лише береться базовий aspnet-образ arm64. Навіщо: той самий тег запускається на звичайному x64-сервері і на ARM (Apple Silicon, Raspberry Pi, AWS Graviton), Docker сам вибирає потрібний варіант з manifest list. `docker image ls --tree` показує `linux/amd64` і `linux/arm64` під одним тегом.  
+Файл `.env`: Виконано. `.env.example` у git (`API_PORT`, `WEB_PORT`, `DB_FILE`, `DB_SEED`, `OPENAPI_ENABLED`), compose підставляє `${API_PORT:-8080}`, `${DB_FILE:-app.db}` тощо, без `.env` працюють значення за замовчуванням. `.env` у `.gitignore` і `.dockerignore`.  
+Публікація в GitHub Container Registry вручну: Виконано. Потрібен Personal Access Token (classic) з правом `write:packages`:
+
+```
+docker login ghcr.io -u Trugss                      # пароль = токен
+docker tag crossapp-api:lab14 ghcr.io/trugss/crossapp-api:lab14
+docker push ghcr.io/trugss/crossapp-api:lab14
+docker pull ghcr.io/trugss/crossapp-api:lab14       # перевірка з іншої машини
+```
+
+Ім'я образу в ghcr.io лише малими літерами. Після push пакет з'являється у профілі GitHub (Packages), за замовчуванням приватний. На тижні 16 ці самі кроки виконуватиме CI з `GITHUB_TOKEN` замість особистого токена. Нові тести ЛР14: `HealthAndStartupTests` (200 і перевірка бази на `/health`, міграції на старті в Production), `DatabasePathTests`. Тестів разом 113 (Core.Tests 61, Infrastructure.Tests 12, Api.Tests 31, Web.Tests 9).  
 
 </details>

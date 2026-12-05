@@ -1,0 +1,35 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: crossapp-api:lab14
+    ports:
+      - "${API_PORT:-8080}:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      - ConnectionStrings__AppDb=Data Source=/app/data/${DB_FILE:-app.db}
+      - Database__Migrate=true
+      - Database__Seed=${DB_SEED:-true}
+      - OpenApi__Enabled=${OPENAPI_ENABLED:-true}
+      - Cors__WebOrigin=http://localhost:${WEB_PORT:-5090}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: src/Web/Dockerfile
+    image: crossapp-web:lab14
+    ports:
+      - "${WEB_PORT:-5090}:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+      - Api__BaseUrl=http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
